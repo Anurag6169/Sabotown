@@ -1,0 +1,204 @@
+import { expect, test, type Browser, type Page } from '@playwright/test';
+import type { SabotownTestState } from '../client/src/debug/testHook';
+
+// Browser tests for online play (M2): two browser contexts are two friends in one room.
+// Helpers on window.__sabotown read state and ask the dev server (SABOTOWN_DEV=1) to set up a
+// situation; the assertions check what the server and both clients then do by themselves.
+
+const getState = (page: Page): Promise<SabotownTestState> => page.evaluate(() => window.__sabotown!.getState());
+const waitFor = (page: Page, check: string, arg?: unknown, timeout = 8000) =>
+  page.waitForFunction(new Function('arg', `const s = window.__sabotown.getState(); return ${check};`) as never, arg, { timeout });
+const phaseIs = (page: Page, phase: string, timeout = 8000) => waitFor(page, 's.phase === arg', phase, timeout);
+
+async function openGame(browser: Browser, errors: string[]) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) errors.push(m.text());
+  });
+  page.on('response', (r) => {
+    if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`);
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => window.__sabotown?.getState().ready === true, null, { timeout: 30_000 });
+  return page;
+}
+
+/** Host creates a room through the UI; the guest joins with the code. */
+async function makeRoom(browser: Browser, errors: string[]) {
+  const host = await openGame(browser, errors);
+  await host.getByLabel('Your name').fill('Hana');
+  await host.getByRole('button', { name: 'Create room' }).click();
+  await waitFor(host, "s.conn === 'connected'");
+  const { code } = await getState(host);
+  expect(code).toMatch(/^[A-Z]{4}$/);
+
+  const guest = await openGame(browser, errors);
+  await guest.getByLabel('Your name').fill('Gus');
+  await guest.getByPlaceholder('CODE').fill(code);
+  await guest.getByRole('button', { name: 'Join' }).click();
+  await waitFor(guest, "s.conn === 'connected'");
+  await waitFor(host, 's.roster.length === 2');
+  return { host, guest, code };
+}
+
+/** Host starts; both skip to the first fight and stand on the floor. */
+async function startFight(host: Page, guest: Page, setup?: () => Promise<void>) {
+  await host.getByRole('button', { name: 'Start match' }).click();
+  await phaseIs(guest, 'pick');
+  await host.evaluate(() => window.__sabotown!.skipPhase()); // pick → place
+  await phaseIs(host, 'place');
+  if (setup) await setup();
+  await host.evaluate(() => window.__sabotown!.skipPhase()); // place → fight
+  await phaseIs(host, 'fight');
+  await phaseIs(guest, 'fight');
+  for (const page of [host, guest]) await waitFor(page, 's.player.grounded && s.player.alive');
+}
+
+/** Clicks the canvas to take the mouse (fights only), as a player would. */
+async function lockMouse(page: Page) {
+  await page.locator('canvas[data-engine]').click();
+  await waitFor(page, 'document.pointerLockElement !== null');
+}
+
+const teleport = (page: Page, x: number, z: number, y = 1) =>
+  page.evaluate(([px, py, pz]) => window.__sabotown!.teleport(px!, py!, pz!), [x, y, z]);
+
+test('a friend joins by code; only the host can start; both enter the pick phase', async ({ browser }) => {
+  const errors: string[] = [];
+  const { host, guest, code } = await makeRoom(browser, errors);
+  await expect(host.locator('.room-code')).toHaveText(code);
+  await expect(guest.getByText('Waiting for the host to start')).toBeVisible();
+  await expect(guest.getByRole('button', { name: 'Start match' })).toHaveCount(0);
+  await host.screenshot({ path: 'test-results/online-lobby.png' });
+
+  await host.getByRole('button', { name: 'Start match' }).click();
+  await phaseIs(host, 'pick');
+  await phaseIs(guest, 'pick');
+  await expect(guest.locator('.card')).toHaveCount(4); // 2 players + 2
+  expect((await getState(guest)).drawCalls).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});
+
+test('a wrong code shows an error instead of joining', async ({ browser }) => {
+  const errors: string[] = [];
+  const page = await openGame(browser, errors);
+  await page.getByPlaceholder('CODE').fill('ZZZZ');
+  await page.getByRole('button', { name: 'Join' }).click();
+  await expect(page.getByText('No room with that code')).toBeVisible();
+  // The failed join is reported by the SDK as a console error; nothing else may fail.
+  expect(errors.filter((e) => !/ZZZZ|not found|matchmake/i.test(e))).toEqual([]);
+});
+
+test('both players grab and place items; the fight starts with both traps in the arena', async ({ browser }) => {
+  const errors: string[] = [];
+  const { host, guest } = await makeRoom(browser, errors);
+  await host.getByRole('button', { name: 'Start match' }).click();
+  await phaseIs(guest, 'pick');
+  // Different cards, so neither has to wait for the other's pick to arrive.
+  await host.locator('.card').first().click();
+  await guest.locator('.card').last().click();
+  // Pick ends early once everyone holds an item.
+  await phaseIs(host, 'place');
+  await phaseIs(guest, 'place');
+
+  const holding = 's.roster.find((r) => r.id === s.myId)?.holding';
+  // Spots valid for every item, even a 4 × 4 m blade (clear of cover and spawn rings).
+  for (const [page, x, z] of [[host, -6, 10], [guest, 6, 14]] as const) {
+    await waitFor(page, `!!${holding}`); // the ghost needs the held item
+    const spot = await page.evaluate(([px, pz]) => window.__sabotown!.worldToScreen(px!, 0, pz!), [x, z]);
+    await page.mouse.move(spot!.x, spot!.y);
+    await page.waitForTimeout(100);
+    await page.mouse.click(spot!.x, spot!.y);
+    await waitFor(page, `!${holding}`); // the server placed it
+  }
+  await phaseIs(host, 'fight');
+  await waitFor(guest, 's.items.length === 2');
+  await guest.screenshot({ path: 'test-results/online-fight.png' });
+  expect(errors).toEqual([]);
+});
+
+test('W walks the local player at once, the server agrees, and the friend sees it', async ({ browser }) => {
+  const errors: string[] = [];
+  const { host, guest } = await makeRoom(browser, errors);
+  await startFight(host, guest);
+  await lockMouse(host);
+  const before = await getState(host);
+  const hostId = before.myId;
+  const start = before.player;
+  await host.keyboard.down('KeyW');
+  await host.waitForTimeout(1000);
+  await host.keyboard.up('KeyW');
+
+  // Spawned at (-14, -14) facing the centre, so W heads toward +x, +z.
+  // Software-rendered test browsers draw under 12 fps, where Predict's 5-steps-per-frame cap
+  // slows the game down, so only the direction and a minimum distance are checked.
+  const after = await getState(host);
+  expect(after.player.x - start.x).toBeGreaterThan(0.5);
+  expect(after.player.z - start.z).toBeGreaterThan(0.5);
+  // Once the last inputs arrive, the server, the host's prediction and the guest's copy agree.
+  // (Software rendering is slow, so the last inputs can trail the key release.)
+  await expect
+    .poll(async () => {
+      const h = await getState(host);
+      const server = h.players.find((p) => p.id === hostId)!;
+      const seen = (await getState(guest)).players.find((p) => p.id === hostId)!;
+      return Math.max(Math.hypot(server.x - h.player.x, server.z - h.player.z), Math.hypot(seen.x - server.x, seen.z - server.z));
+    }, { timeout: 5000 })
+    .toBeLessThan(0.3);
+  expect(errors).toEqual([]);
+});
+
+test('shots are decided by the server and hurt the friend', async ({ browser }) => {
+  const errors: string[] = [];
+  const { host, guest } = await makeRoom(browser, errors);
+  await startFight(host, guest);
+  await teleport(host, 4, 6);
+  await teleport(guest, 4, -4);
+  await host.evaluate(() => window.__sabotown!.unprotect());
+  await waitFor(host, 'Math.abs(s.player.z - 6) < 0.2 && s.player.grounded');
+  await lockMouse(host);
+  await host.evaluate(() => window.__sabotown!.aimAt(4, 1.1, -4));
+  await host.mouse.down();
+  await host.waitForTimeout(250);
+  await host.mouse.up();
+
+  await waitFor(guest, 's.player.hp < 100');
+  const g = await getState(guest);
+  expect(g.player.hp % 20).toBe(0); // body 20, head 40
+  expect((await getState(host)).player.ammo).toBeLessThan(12);
+  expect(errors).toEqual([]);
+});
+
+test("stepping on your own landmine costs a point, and both players see it in the feed", async ({ browser }) => {
+  const errors: string[] = [];
+  const { host, guest } = await makeRoom(browser, errors);
+  const guestId = (await getState(guest)).myId;
+  await startFight(host, guest, async () => {
+    await host.evaluate(([id]) => window.__sabotown!.spawnItem('landmine', id!, 10, 0), [guestId]);
+    await waitFor(host, 's.items.length === 1');
+  });
+  await guest.waitForTimeout(1700); // spawn protection 1.5 s, arming 1 s
+  await teleport(guest, 10, 0);
+
+  await waitFor(guest, '!s.player.alive');
+  await waitFor(host, 's.roster.find((r) => r.id === arg).score === -1', guestId);
+  for (const page of [host, guest]) await waitFor(page, "s.feed.some((t) => t.includes('own trap'))");
+  await waitFor(guest, 's.items[0].exploded');
+  // Respawns after 3 s.
+  await waitFor(guest, 's.player.alive', undefined, 5000);
+  expect(errors).toEqual([]);
+});
+
+test('if the friend leaves mid-match, the host is sent back to the lobby', async ({ browser }) => {
+  const errors: string[] = [];
+  const { host, guest } = await makeRoom(browser, errors);
+  await host.getByRole('button', { name: 'Start match' }).click();
+  await phaseIs(guest, 'pick');
+  await guest.close();
+  await phaseIs(host, 'lobby');
+  await waitFor(host, 's.roster.length === 1');
+  await expect(host.getByRole('button', { name: /Waiting for 1 more/ })).toBeDisabled();
+  expect(errors).toEqual([]);
+});

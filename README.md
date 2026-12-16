@@ -8,26 +8,30 @@ Needs Node 22+ and pnpm 10.
 
 ```bash
 pnpm install
-pnpm dev          # http://localhost:5173
+pnpm dev          # game server on :2567 and the client on http://localhost:5173
 ```
 
-Click the game to lock the mouse. WASD move · Space jump · mouse aim · hold left click to shoot · R reload · Esc to release the mouse.
+Type a name and **Create room**; friends type the 4-letter code and **Join**. The host starts once 2–4 players are in.
+To play with friends on your network, run `pnpm dev:server` and `pnpm dev:client --host`, then share `http://<your-ip>:5173`.
+
+In a fight, click the game to lock the mouse. WASD move · Space jump · mouse aim · hold left click to shoot · R reload · Esc to release the mouse.
 
 ## Checks
 
 ```bash
 pnpm typecheck    # TypeScript, all packages
-pnpm test         # unit tests (vitest)
-pnpm e2e          # browser smoke tests (Playwright, uses installed Edge; PW_CHANNEL=chrome for Chrome)
+pnpm test         # unit tests (vitest): rules, movement sim, server match and room
+pnpm e2e          # browser tests, two players per test (Playwright, installed Edge; PW_CHANNEL=chrome for Chrome)
 pnpm build        # production build of the client
 ```
 
 ## Layout
 
 ```
-client/   the game (Vite + React Three Fiber + Rapier)
-shared/   gameplay numbers, items and physics tags, shared with the server from M2
-e2e/      Playwright smoke tests
+client/   the game in the browser (Vite + React Three Fiber): drawing, input, prediction
+server/   the Colyseus game server: rooms and every match rule
+shared/   gameplay numbers, rules and the movement sim, used by both
+e2e/      Playwright tests with two browsers
 docs/     design doc, feature notes, architecture
 ```
 

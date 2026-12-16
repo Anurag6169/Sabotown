@@ -3,13 +3,12 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { checkPlacement, snapToGrid, type ItemId, type Rotation } from '@sabotown/shared';
 import { useGame } from '../stores/game';
-import { placeHeld } from '../systems/round';
-import { PLAYER_ID } from '../systems/roster';
+import { send } from '../net/connection';
 import { TrapGhost } from '../entities/traps/TrapModels';
 
 // Place phase (traps rules 1-2): the held item follows the mouse as a ghost, snapped to the
 // 0.5 m grid, green where it can go and red where it can't. Click places it; Q/E, the mouse
-// wheel or right click rotate it by 90°.
+// wheel or right click rotate it by 90°. The click asks the server to place it.
 
 const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const raycaster = new THREE.Raycaster();
@@ -18,7 +17,7 @@ const _ndc = new THREE.Vector2();
 
 export function Placement() {
   const phase = useGame((s) => s.phase);
-  const holding = useGame((s) => s.holding[PLAYER_ID]);
+  const holding = useGame((s) => s.roster.find((r) => r.id === s.myId)?.holding);
   if (phase !== 'place' || !holding) return null;
   return <PlacementGhost itemId={holding} />;
 }
@@ -68,7 +67,8 @@ function PlacementGhost({ itemId }: { itemId: ItemId }) {
       _ndc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
       aimAt(_ndc);
       if (spot.current.onFloor && spot.current.valid) {
-        placeHeld(PLAYER_ID, spot.current.x, spot.current.z, spot.current.rot);
+        // The server checks the spot again and is the one that places it.
+        send('place', { x: spot.current.x, z: spot.current.z, rot: spot.current.rot });
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {

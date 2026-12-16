@@ -1,48 +1,39 @@
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { CuboidCollider, CylinderCollider, RigidBody, interactionGroups, useBeforePhysicsStep } from '@react-three/rapier';
 import * as THREE from 'three';
-import {
-  BOUNCE_PAD,
-  CollisionGroup,
-  LANDMINE,
-  SPINNING_BLADE,
-  footprint,
-  type BodyTag,
-  type PlacedItem,
-} from '@sabotown/shared';
-import { useGame } from '../../stores/game';
-import { forgetRuntime, runtimeOf, stepTraps } from '../../systems/trapRuntime';
+import { LANDMINE, SPINNING_BLADE, bladeAngle } from '@sabotown/shared';
+import { useGame, type NetItem } from '../../stores/game';
+import { fightTime } from '../../systems/fightClock';
 import { now } from '../../systems/time';
 import { BladeBar, BladePost, BouncePadModel, LandmineModel, RadiusRing } from './TrapModels';
 
-// Placed traps: meshes, blocking colliders, and the per-step trap logic (systems/trapRuntime).
-const trapGroups = interactionGroups(CollisionGroup.TRAP);
+// Placed traps, drawn from the server's item list. Visuals only: the server runs the trap
+// logic (server/src/match.ts) and the blocking colliders live in shared/src/sim.ts.
 const FX_S = 0.4;
 
 const fxGeometry = new THREE.SphereGeometry(1, 20, 14);
 
-function Landmine({ item }: { item: PlacedItem }) {
-  const mine = useRef<THREE.Group>(null);
+function Landmine({ item }: { item: NetItem }) {
   const fx = useRef<THREE.Mesh>(null);
   const fxMaterial = useRef<THREE.MeshBasicMaterial>(null);
+  const boom = useRef({ was: item.exploded, until: 0 });
   useFrame(() => {
-    const rt = runtimeOf(item.uid);
     const t = now();
-    if (mine.current) mine.current.visible = !rt.exploded;
-    if (fx.current && fxMaterial.current) {
-      const left = rt.fxUntil - t;
-      fx.current.visible = left > 0;
-      if (left > 0) {
-        const k = 1 - left / FX_S;
-        fx.current.scale.setScalar(0.3 + k * LANDMINE.blastRadius);
-        fxMaterial.current.opacity = 0.85 * (1 - k);
-      }
+    const b = boom.current;
+    if (item.exploded && !b.was) b.until = t + FX_S;
+    b.was = item.exploded;
+    if (!fx.current || !fxMaterial.current) return;
+    const left = b.until - t;
+    fx.current.visible = left > 0;
+    if (left > 0) {
+      const k = 1 - left / FX_S;
+      fx.current.scale.setScalar(0.3 + k * LANDMINE.blastRadius);
+      fxMaterial.current.opacity = 0.85 * (1 - k);
     }
   });
   return (
     <group position={[item.x, 0, item.z]}>
-      <LandmineModel ref={mine} />
+      {!item.exploded && <LandmineModel />}
       <mesh ref={fx} geometry={fxGeometry} visible={false} position-y={0.5}>
         <meshBasicMaterial ref={fxMaterial} color="#ffb347" transparent depthWrite={false} toneMapped={false} />
       </mesh>
@@ -50,18 +41,13 @@ function Landmine({ item }: { item: PlacedItem }) {
   );
 }
 
-function SpinningBlade({ item }: { item: PlacedItem }) {
+function SpinningBlade({ item }: { item: NetItem }) {
   const bar = useRef<THREE.Group>(null);
-  const tag: BodyTag = { kind: 'trap', uid: item.uid };
   useFrame(() => {
-    if (bar.current) bar.current.rotation.y = runtimeOf(item.uid).angle;
+    if (bar.current) bar.current.rotation.y = bladeAngle(fightTime());
   });
-  const postHalf = (SPINNING_BLADE.height + 0.2) / 2;
   return (
     <group position={[item.x, 0, item.z]}>
-      <RigidBody type="fixed" colliders={false} userData={tag} collisionGroups={trapGroups}>
-        <CylinderCollider args={[postHalf, SPINNING_BLADE.postRadius]} position={[0, postHalf, 0]} />
-      </RigidBody>
       <BladePost />
       <BladeBar ref={bar} />
       <RadiusRing radius={SPINNING_BLADE.radius} color="#ff5a36" opacity={0.25} />
@@ -69,22 +55,15 @@ function SpinningBlade({ item }: { item: PlacedItem }) {
   );
 }
 
-function BouncePad({ item }: { item: PlacedItem }) {
-  const [w, d] = footprint(item.itemId, item.rot);
-  const tag: BodyTag = { kind: 'trap', uid: item.uid };
+function BouncePad({ item }: { item: NetItem }) {
   return (
     <group position={[item.x, 0, item.z]}>
-      <RigidBody type="fixed" colliders={false} userData={tag} collisionGroups={trapGroups}>
-        <CuboidCollider args={[w / 2, BOUNCE_PAD.height / 2, d / 2]} position={[0, BOUNCE_PAD.height / 2, 0]} />
-      </RigidBody>
       <BouncePadModel rot={item.rot} />
     </group>
   );
 }
 
-function PlacedTrap({ item }: { item: PlacedItem }) {
-  // Runtime state is get-or-create (runtimeOf), so it survives Strict Mode's remount.
-  useEffect(() => () => forgetRuntime(item.uid), [item.uid]);
+function PlacedTrap({ item }: { item: NetItem }) {
   switch (item.itemId) {
     case 'landmine':
       return <Landmine item={item} />;
@@ -99,7 +78,6 @@ function PlacedTrap({ item }: { item: PlacedItem }) {
 
 export function Traps() {
   const items = useGame((s) => s.items);
-  useBeforePhysicsStep((w) => stepTraps(w.timestep));
   return (
     <>
       {items.map((item) => (

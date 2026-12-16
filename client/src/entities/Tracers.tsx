@@ -15,18 +15,34 @@ interface Slot {
 const slots: Slot[] = Array.from({ length: POOL_SIZE }, () => ({ mesh: null, hideAt: 0 }));
 let nextSlot = 0;
 
+const _from = new THREE.Vector3();
+const _to = new THREE.Vector3();
+
+interface Vec3Like {
+  x: number;
+  y: number;
+  z: number;
+}
+
 /** Shows a tracer from `from` to `to` for TRACER_LIFETIME_S. */
-export function spawnTracer(from: THREE.Vector3, to: THREE.Vector3): void {
+export function spawnTracer(from: Vec3Like, to: Vec3Like): void {
   const slot = slots[nextSlot];
   nextSlot = (nextSlot + 1) % POOL_SIZE;
   const mesh = slot?.mesh;
   if (!slot || !mesh) return;
-  const length = from.distanceTo(to);
-  mesh.position.lerpVectors(from, to, 0.5);
-  mesh.lookAt(to); // a mesh's +Z points at the target, and the box is long along Z
+  _from.set(from.x, from.y, from.z);
+  _to.set(to.x, to.y, to.z);
+  const length = _from.distanceTo(_to);
+  mesh.position.lerpVectors(_from, _to, 0.5);
+  mesh.lookAt(_to); // a mesh's +Z points at the target, and the box is long along Z
   mesh.scale.set(1, 1, length);
   mesh.visible = length > 0.01;
   slot.hideAt = now() + TRACER_LIFETIME_S;
+}
+
+/** A tracer for another player's shot, as the server resolved it. */
+export function spawnRemoteTracer(from: readonly number[], to: readonly number[]): void {
+  spawnTracer({ x: from[0] ?? 0, y: from[1] ?? 0, z: from[2] ?? 0 }, { x: to[0] ?? 0, y: to[1] ?? 0, z: to[2] ?? 0 });
 }
 
 export function Tracers() {

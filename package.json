@@ -4,12 +4,14 @@
   "type": "module",
   "packageManager": "pnpm@10.6.5",
   "scripts": {
-    "dev": "pnpm --filter @sabotown/client dev",
+    "dev": "pnpm --parallel --filter @sabotown/client --filter @sabotown/server dev",
     "build": "pnpm --filter @sabotown/client build",
     "preview": "pnpm --filter @sabotown/client preview",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "dev:client": "pnpm --filter @sabotown/client dev",
+    "dev:server": "pnpm --filter @sabotown/server dev"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",

@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
-import { BLASTER_MAGAZINE, ITEMS, WIN_SCORE, type ItemId } from '@sabotown/shared';
+import { BLASTER_MAGAZINE, ITEMS, MAX_PLAYERS, MIN_PLAYERS_TO_START, NAME_MAX_LENGTH, WIN_SCORE, type ItemId } from '@sabotown/shared';
 import { KILL_FEED_LIFETIME_S } from '../config';
-import { useGame } from '../stores/game';
-import { grab, startMatch } from '../systems/round';
-import { PLAYER_ID, ROSTER, colorOf, nameOf } from '../systems/roster';
+import { createRoom, joinRoom, leaveRoom, send } from '../net/connection';
+import { colorOf, nameOf, useGame } from '../stores/game';
 import { now } from '../systems/time';
 
 // Plain HTML over the canvas (r3f-conventions: HUD is not inside <Canvas>).
@@ -31,9 +30,14 @@ function useTicker(ms: number): number {
   return now();
 }
 
+/** The item the local player holds this round, if any. */
+const useMyHolding = () => useGame((s) => s.roster.find((r) => r.id === s.myId)?.holding ?? null);
+
 export function Hud() {
+  const conn = useGame((s) => s.conn);
   const phase = useGame((s) => s.phase);
   const t = useTicker(250);
+  if (conn !== 'connected') return <Connect />;
   return (
     <div className="hud">
       {phase === 'lobby' && <Lobby />}
@@ -49,21 +53,122 @@ export function Hud() {
   );
 }
 
-function Lobby() {
+const RULES = (
+  <>
+    <p>Each round: grab an item, place it in the arena, then fight through everyone's traps.</p>
+    <p>
+      First to {WIN_SCORE} points wins. Weapon kill +1 · your trap kills someone +2 · your own trap gets you −1 · survive
+      a fight +1
+    </p>
+  </>
+);
+
+const savedName = () => localStorage.getItem('sabotown.name') ?? '';
+
+/** Not in a room yet: pick a name, then create a room or join one by code. */
+function Connect() {
+  const conn = useGame((s) => s.conn);
+  const error = useGame((s) => s.error);
   const ready = useGame((s) => s.ready);
+  const [name, setName] = useState(savedName);
+  const [code, setCode] = useState(() => new URLSearchParams(location.search).get('room') ?? '');
+  const busy = conn === 'connecting' || !ready;
+  const remember = () => localStorage.setItem('sabotown.name', name.trim());
+  return (
+    <div className="hud">
+      <div className="overlay interactive">
+        <div className="connect">
+          <h1>Sabotown</h1>
+          {RULES}
+          <label>
+            Your name
+            <input
+              name="name"
+              value={name}
+              maxLength={NAME_MAX_LENGTH}
+              placeholder="Player"
+              onChange={(e) => setName(e.target.value)}
+            />
+          </label>
+          <div className="row">
+            <button
+              className="primary"
+              disabled={busy}
+              onClick={() => {
+                remember();
+                void createRoom(name);
+              }}
+            >
+              Create room
+            </button>
+          </div>
+          <form
+            className="row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              remember();
+              void joinRoom(code, name);
+            }}
+          >
+            <input
+              name="code"
+              value={code}
+              maxLength={4}
+              placeholder="CODE"
+              className="code"
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
+            />
+            <button type="submit" disabled={busy || code.trim().length !== 4}>
+              Join
+            </button>
+          </form>
+          {!ready && <p className="small">Loading…</p>}
+          {conn === 'connecting' && <p className="small">Connecting…</p>}
+          {error && <p className="error">{error}</p>}
+          <p className="small">WASD move · Space jump · mouse aim · hold left click shoot · R reload · Esc frees the mouse</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** In a room, before the match: share the code, wait for friends, host starts. */
+function Lobby() {
+  const code = useGame((s) => s.code);
+  const roster = useGame((s) => s.roster);
+  const hostId = useGame((s) => s.hostId);
+  const myId = useGame((s) => s.myId);
+  const isHost = hostId === myId;
+  const enough = roster.length >= MIN_PLAYERS_TO_START;
   return (
     <div className="overlay interactive">
-      <div>
+      <div className="connect">
         <h1>Sabotown</h1>
-        <p>Each round: grab an item, place it in the arena, then fight through everyone's traps.</p>
         <p>
-          First to {WIN_SCORE} points wins. Weapon kill +1 · your trap kills someone +2 · your own trap gets you −1 ·
-          survive a fight +1
+          Room code <b className="room-code">{code}</b>
         </p>
-        <button className="primary" disabled={!ready} onClick={startMatch}>
-          {ready ? 'Start match' : 'Loading…'}
-        </button>
-        <p className="small">WASD move · Space jump · mouse aim · hold left click shoot · R reload · Esc frees the mouse</p>
+        <p className="small">Friends join with this code ({roster.length}/{MAX_PLAYERS} players)</p>
+        <ul className="players">
+          {roster.map((r) => (
+            <li key={r.id}>
+              <span className="swatch" style={{ background: r.color }} />
+              {r.name}
+              {r.id === hostId && <em> host</em>}
+              {r.id === myId && <em> (you)</em>}
+            </li>
+          ))}
+        </ul>
+        {RULES}
+        {isHost ? (
+          <button className="primary" disabled={!enough} onClick={() => send('start')}>
+            {enough ? 'Start match' : `Waiting for ${MIN_PLAYERS_TO_START - roster.length} more…`}
+          </button>
+        ) : (
+          <p>Waiting for the host to start…</p>
+        )}
+        <p>
+          <button onClick={() => void leaveRoom()}>Leave room</button>
+        </p>
       </div>
     </div>
   );
@@ -72,24 +177,26 @@ function Lobby() {
 function PhaseBanner({ t }: { t: number }) {
   const phase = useGame((s) => s.phase);
   const round = useGame((s) => s.round);
-  const endsAt = useGame((s) => s.phaseEndsAt);
+  const secondsLeft = useGame((s) => s.secondsLeft);
+  void t;
   return (
     <div className="banner">
-      Round {round} · {PHASE_LABEL[phase] ?? phase} · {Math.max(0, Math.ceil(endsAt - t))}s
+      Round {round} · {PHASE_LABEL[phase] ?? phase} · {secondsLeft}s
     </div>
   );
 }
 
 function Scoreboard() {
-  const scores = useGame((s) => s.scores);
-  const sorted = [...ROSTER].sort((a, b) => (scores[b.id] ?? 0) - (scores[a.id] ?? 0));
+  const roster = useGame((s) => s.roster);
+  const myId = useGame((s) => s.myId);
+  const sorted = [...roster].sort((a, b) => b.score - a.score);
   return (
     <div className="scoreboard">
       {sorted.map((f) => (
-        <div key={f.id} className={f.id === PLAYER_ID ? 'me' : undefined}>
+        <div key={f.id} className={f.id === myId ? 'me' : undefined}>
           <span className="swatch" style={{ background: f.color }} />
           {f.name}
-          <b>{scores[f.id] ?? 0}</b>
+          <b>{f.score}</b>
         </div>
       ))}
     </div>
@@ -111,7 +218,7 @@ function KillFeed({ t }: { t: number }) {
 
 function PickPanel() {
   const crate = useGame((s) => s.crate);
-  const mine = useGame((s) => s.holding[PLAYER_ID]);
+  const mine = useMyHolding();
   return (
     <div className="pick interactive">
       <p>{mine ? `You grabbed the ${ITEMS[mine].name.toLowerCase()}. Waiting for the others…` : 'Grab one, first come first served'}</p>
@@ -122,7 +229,7 @@ function PickPanel() {
             className="card"
             data-item={slot.itemId}
             disabled={!!slot.takenBy || !!mine}
-            onClick={() => grab(PLAYER_ID, slot.uid)}
+            onClick={() => send('grab', { slot: slot.uid })}
             style={slot.takenBy ? { borderColor: colorOf(slot.takenBy) } : undefined}
           >
             <strong>{ITEMS[slot.itemId].name}</strong>
@@ -136,7 +243,7 @@ function PickPanel() {
 }
 
 function PlaceHint() {
-  const mine = useGame((s) => s.holding[PLAYER_ID]);
+  const mine = useMyHolding();
   return (
     <div className="hint">
       {mine
@@ -179,16 +286,15 @@ function FightHud() {
 }
 
 function RoundSummary() {
-  const roundPoints = useGame((s) => s.roundPoints);
-  const scores = useGame((s) => s.scores);
-  const sorted = [...ROSTER].sort((a, b) => (scores[b.id] ?? 0) - (scores[a.id] ?? 0));
+  const roster = useGame((s) => s.roster);
+  const sorted = [...roster].sort((a, b) => b.score - a.score);
   return (
     <div className="summary">
       <h2>Round over</h2>
       <table>
         <tbody>
           {sorted.map((f) => {
-            const pts = roundPoints[f.id] ?? 0;
+            const pts = f.roundPoints;
             return (
               <tr key={f.id}>
                 <td>
@@ -197,7 +303,7 @@ function RoundSummary() {
                 </td>
                 <td className={pts < 0 ? 'neg' : 'pos'}>{pts >= 0 ? `+${pts}` : pts}</td>
                 <td>
-                  <b>{scores[f.id] ?? 0}</b>
+                  <b>{f.score}</b>
                 </td>
               </tr>
             );
@@ -210,13 +316,22 @@ function RoundSummary() {
 
 function MatchOver() {
   const winner = useGame((s) => s.winner);
+  const myId = useGame((s) => s.myId);
+  const isHost = useGame((s) => s.hostId === s.myId);
   return (
     <div className="overlay interactive">
       <div>
-        <h1>{winner === PLAYER_ID ? 'You win!' : `${nameOf(winner ?? '')} wins`}</h1>
-        <button className="primary" onClick={startMatch}>
-          Play again
-        </button>
+        <h1>{winner === myId ? 'You win!' : `${nameOf(winner ?? '')} wins`}</h1>
+        {isHost ? (
+          <button className="primary" onClick={() => send('start')}>
+            Play again
+          </button>
+        ) : (
+          <p>Waiting for the host to start another match…</p>
+        )}
+        <p>
+          <button onClick={() => void leaveRoom()}>Leave room</button>
+        </p>
       </div>
     </div>
   );

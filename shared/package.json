@@ -12,6 +12,10 @@
   },
   "devDependencies": {
     "typescript": "^7.0.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "@dimforge/rapier3d-compat": "^0.21.0"
+  },
+  "peerDependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0"
   }
 }

@@ -57,3 +57,7 @@ export function onBouncePad(x: number, z: number, size: readonly [number, number
     bottom >= -0.2
   );
 }
+
+/** Blade angle `fightTime` seconds into a fight. Server hits and client drawing both use it. */
+export const bladeAngle = (fightTime: number): number =>
+  (Math.PI * 2 * SPINNING_BLADE.revPerS * Math.max(0, fightTime)) % (Math.PI * 2);

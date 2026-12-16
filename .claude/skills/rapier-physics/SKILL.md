@@ -1,69 +1,68 @@
 ---
 name: rapier-physics
-description: Sabotown's rules for physics with Rapier and @react-three/rapier. Use when adding or changing rigid bodies, colliders, traps that trigger on contact, the player character controller, bullets/raycasts, knockback, ragdolls, or anything that collides.
+description: Sabotown's rules for physics with Rapier (rapier3d-compat, shared by server and client). Use when adding or changing colliders, trap hit tests, player movement or the character controller, knockback, launches, shooting rays, or anything that collides.
 ---
 
 # Rapier physics for Sabotown
 
-Engine: Rapier (WASM) via `@react-three/rapier`. Check exact API names with the
-Context7 MCP before using them; Rapier renames things between versions
-(e.g. ray hit `toi` became `timeOfImpact`).
+Engine: `@dimforge/rapier3d-compat` **0.21**, used directly (no `@react-three/rapier`).
+The same version runs on the server and in the browser; keep them in lockstep, because
+client prediction replays the server's movement and must get the same answer.
+Check exact API names with the Context7 MCP or the package's `dist/*.d.ts`; Rapier renames
+things between versions (ray hit `toi` became `timeOfImpact`).
 
-## World setup
-- One `<Physics>` at the scene root. Gravity `[0, -9.81, 0]` (1 unit = 1 m).
-- Fixed timestep: `timeStep={1/60}` (the default). Do not use `"vary"`: traps and
-  netcode need deterministic-ish steps. Keep interpolation on for smooth visuals.
-- Toggle `debug` on `<Physics>` from a leva checkbox in dev.
+## Where physics lives
+- `shared/src/sim.ts` owns the physics world: `createSimWorld(RAPIER)` builds the arena floor,
+  cover and one **mover** capsule; `syncTraps(sim, items)` adds and removes trap colliders.
+  The server has one world per room; each browser has one for prediction, camera and aim rays.
+- The Rapier module is passed in (`createSimWorld(RAPIER)`), never imported at runtime by
+  `shared/`, so the same file loads in Node and Vite.
+- Call `RAPIER.init()` once per process or page and share the promise (`initSim` in
+  `client/src/net/connection.ts`). A second `init()` re-instantiates the WASM and every
+  existing object starts failing with "memory access out of bounds" or "recursive use".
+- The client draws with three.js meshes only; it has no rigid bodies.
 
-## Body types - pick deliberately
-| Thing | Body type |
-|---|---|
-| Arena floor, walls, static props | `fixed` |
-| Placed traps that don't move (mine, wall) | `fixed` + sensor collider |
-| Moving traps (spinning blade, piston) | `kinematicPosition`, driven in `useFrame` |
-| Barrels, crates, debris, ragdoll parts | `dynamic` |
-| Player | `kinematicPosition` + Rapier character controller |
+## Player movement: one shared step
+- `stepMove(sim, state, cmd, dt)` moves one player: walk from the input, add knockback and
+  gravity, place the mover capsule at the player, run `computeColliderMovement`, read back.
+- It must stay a pure function of (state, input): no time, no randomness, no other players.
+  Outputs are rounded to float32 (the wire precision). Prove changes with the determinism
+  test in `shared/src/sim.test.ts`.
+- Players don't collide with each other (D-008): the controller's filter sees ARENA and TRAP only.
+- Knockback (`kx`, `kz`) and launches (`vy`) are set by the server; the client's
+  reconciler adopts them from the next snapshot. Don't apply them on the client.
 
 ## Collision groups
-Defined once in `shared/physics.ts` and used everywhere via `interactionGroups`:
+Indices in `shared/src/physics.ts`; masks built with `interactionGroups()` in `sim.ts`:
 ```
 0 ARENA   1 PLAYER   2 TRAP   3 PROJECTILE   4 DEBRIS   5 TRAP_SENSOR
 ```
-- Projectiles ignore other projectiles.
-- Debris doesn't block players' movement checks if it makes the game janky - decide per prop.
-- Trap sensors only detect PLAYER (and DEBRIS if the trap should be set off by objects).
+- Movement filter: membership PLAYER, sees ARENA + TRAP.
+- Ray filter (`SOLID_FILTER`): membership PROJECTILE, sees ARENA + TRAP.
 
 ## Traps trigger with geometry, not sensors (D-004)
 - Trap hits are pure functions in `shared/src/trapLogic.ts` on capsule centres, run once per
-  fixed step by `client/src/systems/trapRuntime.ts`. Don't use Rapier sensors for them:
-  Rapier doesn't report kinematic (players) vs fixed (traps) sensor contacts by default, and
-  the same functions must run on the server in M2. Unit-test each new hit test.
-- Give traps a solid collider only where they should block movement (blade post, pad top).
-- Read the other body's identity from `userData` (`BodyTag` in `shared/src/physics.ts`, e.g. `{ kind: 'fighter', id }`).
-- In multiplayer, trigger handling runs on the **server**; the client only plays effects.
-
-## Player movement
-- Use the Rapier kinematic character controller
-  (`world.createCharacterController(0.01)`, `computeColliderMovement`, `computedMovement`)
-  or `ecctrl`. Enable autostep and snap-to-ground; set max slope ~45°.
-- Knockback/launch: keep a velocity vector on the player and add impulses to it; the
-  controller applies it each frame with gravity.
+  server tick by `Match.stepTraps()` (`server/src/match.ts`). Unit-test each new hit test.
+- Give a trap a solid collider (in `trapColliders` in `sim.ts`) only where it should block
+  movement (blade post, pad top). Both server and clients get it through `syncTraps`.
+- Clients only draw traps and effects.
 
 ## Shooting
-- Hitscan guns: raycast with `world.castRay(ray, maxDist, true, ...)` from the camera,
-  excluding the shooter's own collider. Never use `THREE.Raycaster` against meshes for hits.
-- Slow projectiles (rockets, grenades): `dynamic` bodies with `ccd` enabled so they
-  don't tunnel through thin walls. Pool them.
+- Hitscan is `resolveShot` in `sim.ts`: camera ray, then muzzle ray, against arena/trap
+  colliders (`castSolid`) and players as exact capsules (`rayCapsule`). Players are not in
+  the Rapier world, so lag compensation can test rewound positions.
+- The server decides hits; the client's `resolveShot` only places its own tracer.
+- Never use `THREE.Raycaster` against meshes for hits.
+- Future slow projectiles (rockets, grenades): simulate on the server; give them `ccd`
+  if they become Rapier bodies.
 
 ## Performance
-- Prefer primitive colliders (cuboid, ball, capsule). Use `hull` for odd props;
-  `trimesh` only for the static arena mesh.
-- Put physics bodies to sleep (default) and don't wake everything every frame.
-- Cap dynamic debris count; despawn oldest first.
+- Primitive colliders only (cuboid, cylinder, capsule).
+- `syncTraps` calls `world.step()` so scene queries see changes; with no bodies it is cheap.
+  Don't add per-tick steps of a world full of bodies without measuring.
 
 ## Checklist
-- [ ] Correct body type from the table
-- [ ] Collision groups from `shared/physics.ts`
-- [ ] `userData` set so contacts can identify bodies
-- [ ] Fast objects have `ccd`
-- [ ] Logic that decides damage is server-side once multiplayer exists
+- [ ] Collider added in `shared/src/sim.ts`, so server and client worlds match
+- [ ] Collision groups from `shared/src/physics.ts`
+- [ ] `stepMove` still deterministic (`pnpm test` in `shared/`)
+- [ ] Logic that decides damage or knockback runs on the server

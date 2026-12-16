@@ -1,0 +1,163 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import { Room, matchMaker, type Client } from '@colyseus/core';
+import {
+  LAG_COMP_CAP_MS,
+  MAX_PLAYERS,
+  NAME_MAX_LENGTH,
+  PATCH_RATE,
+  ROOM_CODE_LENGTH,
+  TICK_RATE,
+  createSimWorld,
+  type SimWorld,
+  type Vec3Like,
+} from '@sabotown/shared';
+import { Match, type ShotRequest } from './match';
+import { ArenaState, MoveInput, type Player } from './schema';
+
+// One online match (docs/features/lobby + netcode design notes). The room code is the room id,
+// so friends join with client.joinById(code). Humans only; the host starts the match.
+
+const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I or O: they read as 1 and 0
+
+function randomCode(): string {
+  let code = '';
+  for (let i = 0; i < ROOM_CODE_LENGTH; i++) code += CODE_LETTERS[Math.floor(Math.random() * CODE_LETTERS.length)];
+  return code;
+}
+
+async function uniqueCode(): Promise<string> {
+  for (let i = 0; i < 20; i++) {
+    const code = randomCode();
+    const taken = await matchMaker.query({ roomId: code });
+    if (taken.length === 0) return code;
+  }
+  throw new Error('Could not find a free room code');
+}
+
+export const cleanName = (raw: unknown): string => {
+  const name = typeof raw === 'string' ? raw.replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, NAME_MAX_LENGTH) : '';
+  return name || 'Player';
+};
+
+/** Lag compensation needs a recent input stamp (inputs are sent every step). */
+const FRESH_INPUT_S = 0.25;
+
+const num = (v: unknown): number => (typeof v === 'number' ? v : Number.NaN);
+
+/** Dev-only messages (test hook) are accepted only when the server runs with SABOTOWN_DEV=1. */
+const isDev = () => process.env.SABOTOWN_DEV === '1';
+
+export class ArenaRoom extends Room<{ state: ArenaState; input: MoveInput }> {
+  maxClients = MAX_PLAYERS;
+  inputs = this.defineInput(MoveInput, {
+    bufferMaxSize: 64,
+    sanitize: { f: [-1, 1], r: [-1, 1] },
+  });
+
+  private sim!: SimWorld;
+  /** Match time of each player's latest consumed input. */
+  private readonly lastInputAt = new Map<string, number>();
+  match!: Match;
+
+  async onCreate(): Promise<void> {
+    this.roomId = await uniqueCode();
+    await RAPIER.init();
+    this.sim = createSimWorld(RAPIER);
+    this.state = new ArenaState();
+    this.patchRate = 1000 / PATCH_RATE;
+
+    const rewind = this.allowRewindState({ maxRewindMs: LAG_COMP_CAP_MS });
+    rewind.attachAll(this.state.players, { fields: ['x', 'y', 'z'] });
+
+    this.match = new Match(this.state, this.sim, {
+      feed: (text) => this.broadcast('feed', { text }),
+      shot: (by, from, to) => this.broadcast('shot', { by, from: [from.x, from.y, from.z], to: [to.x, to.y, to.z] }),
+      seenPosition: (shooter: string, target: Player, out: Vec3Like) => {
+        // Rewind only on a fresh stamp: a client that stopped sending inputs has a stale view.
+        const last = this.lastInputAt.get(shooter) ?? -1;
+        if (this.match.time - last > FRESH_INPUT_S) {
+          out.x = target.x;
+          out.y = target.y;
+          out.z = target.z;
+          return out;
+        }
+        const seen = rewind.lastSeenBy(shooter);
+        out.x = seen.value(target, 'x');
+        out.y = seen.value(target, 'y');
+        out.z = seen.value(target, 'z');
+        return out;
+      },
+    });
+
+    this.onMessage('start', (client) => {
+      const why = this.match.start(client.sessionId);
+      if (why) client.send('error', { text: why });
+      else this.lock();
+    });
+    this.onMessage('grab', (client, msg: { slot?: unknown }) => this.match.grab(client.sessionId, num(msg?.slot)));
+    this.onMessage('place', (client, msg: { x?: unknown; z?: unknown; rot?: unknown }) =>
+      this.match.place(client.sessionId, num(msg?.x), num(msg?.z), num(msg?.rot)),
+    );
+    this.onMessage('shoot', (client, msg: Partial<Record<keyof ShotRequest, unknown>>) =>
+      this.match.shoot(client.sessionId, {
+        cx: num(msg?.cx),
+        cy: num(msg?.cy),
+        cz: num(msg?.cz),
+        dx: num(msg?.dx),
+        dy: num(msg?.dy),
+        dz: num(msg?.dz),
+      }),
+    );
+    this.onMessage('reload', (client) => this.match.reload(client.sessionId));
+
+    this.onMessage('dev', (client, msg: { op?: string; [k: string]: unknown }) => {
+      if (!isDev()) return;
+      const m = this.match;
+      switch (msg?.op) {
+        case 'skip':
+          m.advance();
+          break;
+        case 'teleport':
+          m.debugTeleport(client.sessionId, num(msg.x), num(msg.y), num(msg.z));
+          break;
+        case 'spawnItem':
+          m.placeItem(msg.itemId as never, String(msg.ownerId ?? client.sessionId), num(msg.x), num(msg.z), 0);
+          break;
+        case 'unprotect':
+          for (const id of this.state.players.keys()) m.debugUnprotect(id);
+          break;
+        default:
+          break;
+      }
+    });
+
+    this.setFixedTimestep((ctx) => {
+      for (const id of this.state.players.keys()) {
+        for (const cmd of this.inputs.get(id)) {
+          this.match.applyInput(id, cmd, ctx.dt);
+          this.lastInputAt.set(id, this.match.time);
+        }
+      }
+      this.match.step(ctx.dt);
+    }, TICK_RATE);
+  }
+
+  onJoin(client: Client, options?: { name?: unknown }): void {
+    this.match.addPlayer(client.sessionId, cleanName(options?.name));
+  }
+
+  onLeave(client: Client): void {
+    this.match.removePlayer(client.sessionId);
+    this.lastInputAt.delete(client.sessionId);
+    const phase = this.state.phase;
+    if (phase !== 'lobby' && phase !== 'matchOver' && this.state.players.size < 2) {
+      this.match.backToLobby();
+      this.broadcast('feed', { text: 'Not enough players left: back to the lobby' });
+    }
+    if (this.state.phase === 'lobby' || this.state.phase === 'matchOver') void this.unlock();
+  }
+
+  onDispose(): void {
+    this.sim?.world.free();
+  }
+}

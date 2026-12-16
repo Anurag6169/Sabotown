@@ -35,9 +35,10 @@ server/         Colyseus rooms
 - React state is for things that change rarely: round phase, scores, inventory, menus.
 
 ## React Strict Mode
-Dev runs effects twice (mount, unmount, mount). Anything with a cleanup, such as a Rapier
-character controller or a registry entry, must be created in the same `useEffect` that
-frees it, never in `useMemo` (see `useCharacterController` in `client/src/systems/mover.ts`).
+Dev runs effects twice (mount, unmount, mount). Anything with a cleanup, such as a listener
+or a registry entry, must be created in the same `useEffect` that frees it, never in `useMemo`.
+One-time async loads started from an effect must share one promise (see `initSim` in
+`client/src/net/connection.ts`: a second `RAPIER.init()` corrupts the WASM).
 
 ## No allocations in hot paths
 - Do not write `new Vector3()`, `new Quaternion()`, `new Color()` or new materials/geometries inside `useFrame` or event handlers that fire often.

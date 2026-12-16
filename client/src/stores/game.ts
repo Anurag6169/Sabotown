@@ -1,13 +1,13 @@
 import { create } from 'zustand';
-import { BLASTER_MAGAZINE, PLAYER_HP, type ItemId, type Phase, type PlacedItem } from '@sabotown/shared';
-import { ROSTER } from '../systems/roster';
+import { BLASTER_MAGAZINE, PLAYER_COLORS, PLAYER_HP, type ItemId, type Phase, type PlacedItem } from '@sabotown/shared';
 import { now } from '../systems/time';
 
-// React state for things that change rarely: phase, crate, placed items, scores, HUD values.
-// Per-frame data (positions, velocities, trap angles) never goes here; see r3f-conventions.
-// Phase transitions live in systems/round.ts; this store only holds and sets state.
+// React state for things that change rarely: connection, phase, crate, placed items, scores,
+// HUD values. net/mirror.ts copies them in from the server state; nothing here decides rules.
+// Per-frame data (positions, blade angles) never goes here; see r3f-conventions.
 
 export type MatchPhase = 'lobby' | Phase | 'matchOver';
+export type ConnStatus = 'idle' | 'connecting' | 'connected' | 'error';
 
 export interface FeedEntry {
   id: number;
@@ -18,84 +18,89 @@ export interface FeedEntry {
 export interface CrateSlot {
   uid: number;
   itemId: ItemId;
+  /** Session id of whoever took it, or null. */
   takenBy: string | null;
 }
 
-const zeroScores = (): Record<string, number> => Object.fromEntries(ROSTER.map((f) => [f.id, 0]));
+export interface NetItem extends PlacedItem {
+  exploded: boolean;
+}
+
+export interface RosterEntry {
+  id: string;
+  name: string;
+  slot: number;
+  color: string;
+  score: number;
+  roundPoints: number;
+  holding: ItemId | null;
+}
 
 interface GameState {
+  conn: ConnStatus;
+  error: string | null;
+  /** Room code (the room id). */
+  code: string;
+  myId: string;
+  hostId: string;
+  /** Local assets (physics) ready. */
   ready: boolean;
   locked: boolean;
 
-  // Match
+  // Match (mirrored from the server)
   phase: MatchPhase;
   round: number;
-  phaseEndsAt: number;
+  secondsLeft: number;
   crate: CrateSlot[];
-  /** Item each fighter picked and still has to place this round. */
-  holding: Record<string, ItemId | undefined>;
-  items: PlacedItem[];
-  scores: Record<string, number>;
-  roundPoints: Record<string, number>;
+  items: NetItem[];
+  roster: RosterEntry[];
   winner: string | null;
 
-  // Local player HUD
+  // Local player HUD (mirrored)
   hp: number;
   alive: boolean;
   ammo: number;
   reloading: boolean;
   feed: FeedEntry[];
 
-  setReady: () => void;
-  setLocked: (locked: boolean) => void;
   set: (partial: Partial<GameState>) => void;
-  addPoints: (deltas: readonly (readonly [string, number])[]) => void;
   pushFeed: (text: string) => void;
-  spendAmmo: (shots: number) => void;
-  startReload: () => void;
-  finishReload: () => void;
-  resetScores: () => void;
 }
 
 let feedId = 0;
 
-export const useGame = create<GameState>()((set) => ({
-  ready: false,
-  locked: false,
-
-  phase: 'lobby',
+export const initialMatch = {
+  code: '',
+  myId: '',
+  hostId: '',
+  phase: 'lobby' as MatchPhase,
   round: 0,
-  phaseEndsAt: 0,
-  crate: [],
-  holding: {},
-  items: [],
-  scores: zeroScores(),
-  roundPoints: zeroScores(),
-  winner: null,
-
+  secondsLeft: 0,
+  crate: [] as CrateSlot[],
+  items: [] as NetItem[],
+  roster: [] as RosterEntry[],
+  winner: null as string | null,
   hp: PLAYER_HP,
   alive: true,
   ammo: BLASTER_MAGAZINE,
   reloading: false,
-  feed: [],
+  feed: [] as FeedEntry[],
+};
 
-  setReady: () => set({ ready: true }),
-  setLocked: (locked) => set({ locked }),
+export const useGame = create<GameState>()((set) => ({
+  conn: 'idle',
+  error: null,
+  ready: false,
+  locked: false,
+  ...initialMatch,
+
   set: (partial) => set(partial),
-  addPoints: (deltas) =>
-    set((s) => {
-      if (deltas.length === 0) return {};
-      const scores = { ...s.scores };
-      const roundPoints = { ...s.roundPoints };
-      for (const [id, d] of deltas) {
-        scores[id] = (scores[id] ?? 0) + d;
-        roundPoints[id] = (roundPoints[id] ?? 0) + d;
-      }
-      return { scores, roundPoints };
-    }),
   pushFeed: (text) => set((s) => ({ feed: [...s.feed, { id: feedId++, text, at: now() }].slice(-5) })),
-  spendAmmo: (shots) => set((s) => ({ ammo: Math.max(0, s.ammo - shots) })),
-  startReload: () => set({ reloading: true }),
-  finishReload: () => set({ reloading: false, ammo: BLASTER_MAGAZINE }),
-  resetScores: () => set({ scores: zeroScores(), roundPoints: zeroScores() }),
 }));
+
+export const colorForSlot = (slot: number): string => PLAYER_COLORS[slot % PLAYER_COLORS.length] ?? '#ffffff';
+
+/** Roster entry for an id, from the current store. */
+export const rosterEntry = (id: string): RosterEntry | undefined => useGame.getState().roster.find((r) => r.id === id);
+export const nameOf = (id: string): string => rosterEntry(id)?.name ?? 'Someone';
+export const colorOf = (id: string): string => rosterEntry(id)?.color ?? '#ffffff';

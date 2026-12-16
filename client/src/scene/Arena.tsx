@@ -1,20 +1,9 @@
 import { Grid } from '@react-three/drei';
-import { CuboidCollider, RigidBody, interactionGroups } from '@react-three/rapier';
-import {
-  ARENA_SIZE,
-  COVER,
-  CollisionGroup,
-  PLACEMENT_GRID,
-  SPAWN_NO_PLACE_RADIUS,
-  SPAWN_POINTS,
-  type BodyTag,
-} from '@sabotown/shared';
+import { ARENA_SIZE, COVER, PLACEMENT_GRID, SPAWN_NO_PLACE_RADIUS, SPAWN_POINTS } from '@sabotown/shared';
 
 // Greybox arena for M1: a plain 40 × 40 m slab with a fall-off edge and some low cover.
 // Pillar "Everyone builds the problem": no built-in hazards here.
-
-const arenaTag: BodyTag = { kind: 'arena' };
-const arenaGroups = interactionGroups(CollisionGroup.ARENA);
+// Visuals only: the colliders are built from the same data in shared/src/sim.ts.
 
 export function Arena() {
   const half = ARENA_SIZE / 2;
@@ -37,13 +26,10 @@ export function Arena() {
         shadow-bias={-0.0005}
       />
 
-      <RigidBody type="fixed" colliders={false} userData={arenaTag} collisionGroups={arenaGroups}>
-        <CuboidCollider args={[half, 0.5, half]} position={[0, -0.5, 0]} />
-        <mesh receiveShadow position={[0, -0.5, 0]}>
-          <boxGeometry args={[ARENA_SIZE, 1, ARENA_SIZE]} />
-          <meshStandardMaterial color="#d8cfb8" />
-        </mesh>
-      </RigidBody>
+      <mesh receiveShadow position={[0, -0.5, 0]}>
+        <boxGeometry args={[ARENA_SIZE, 1, ARENA_SIZE]} />
+        <meshStandardMaterial color="#d8cfb8" />
+      </mesh>
 
       <Grid
         position={[0, 0.01, 0]}
@@ -58,12 +44,10 @@ export function Arena() {
       />
 
       {COVER.map((c, i) => (
-        <RigidBody key={i} type="fixed" colliders="cuboid" position={[...c.pos]} userData={arenaTag} collisionGroups={arenaGroups}>
-          <mesh castShadow receiveShadow>
-            <boxGeometry args={[...c.size]} />
-            <meshStandardMaterial color="#8a9bb0" />
-          </mesh>
-        </RigidBody>
+        <mesh key={i} castShadow receiveShadow position={[...c.pos]}>
+          <boxGeometry args={[...c.size]} />
+          <meshStandardMaterial color="#8a9bb0" />
+        </mesh>
       ))}
 
       {SPAWN_POINTS.map((p, i) => (

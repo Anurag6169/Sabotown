@@ -1,6 +1,6 @@
 # Sabotown — Game Design Document
 
-**Version:** 0.3 · **Updated:** 2026-12-17 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log) · [Architecture](ARCHITECTURE.md)
+**Version:** 0.4 · **Updated:** 2026-12-17 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log) · [Architecture](ARCHITECTURE.md)
 
 ## Summary
 A browser 3D party shooter for 2–4 friends. Every round each player grabs an item from a crate, places it in the arena, then everyone fights in the arena they just booby-trapped. Traps stay for the whole match, so the arena gets more ridiculous every round. First to 15 points wins; most points come from kills, and the best ones come from your own trap.
@@ -11,7 +11,7 @@ A browser 3D party shooter for 2–4 friends. Every round each player grabs an i
 | Audience | Friend groups goofing around on Discord; casual, not competitive |
 | Platforms and input | Desktop browser (Chrome, Edge, Firefox), mouse and keyboard |
 | Session | Match of ~10–15 min (≤12 rounds of ~90 s) |
-| Engine | React Three Fiber + drei, Rapier physics, Colyseus server (authoritative), Vite + TypeScript monorepo |
+| Engine | React Three Fiber + drei, Rapier physics (shared movement step on server and client), Colyseus 0.18 server (authoritative), Vite + TypeScript monorepo |
 | Scope | Friends prototype, no deadline; MVP = 2–4 players, 1 arena, 1 weapon, 5 traps |
 | References | Ultimate Chicken Horse (everyone places one item per round, points race); slapstick ragdoll party games (deaths are the comedy) |
 
@@ -37,8 +37,8 @@ pick an item → place it → fight through everyone's traps → score → arena
 | Traps | in progress | MVP | 5 hazards + 2 utilities, grid placement, persist all match, hurt everyone | [design](features/traps/design.md) |
 | Combat | in progress | MVP | 100 HP, one hitscan blaster, big knockback, 3 s respawn | [design](features/combat/design.md) |
 | Arena | idea | MVP | One ~40 × 40 m plain arena with 4 spawn zones, low cover and a fall-off edge | — |
-| Lobby | idea | MVP | Create a room, share a 4-letter code, friends join, host starts | — |
-| Netcode | idea | MVP | Colyseus room, server decides hits and trap triggers, clients send input | — |
+| Lobby | in progress | MVP | Create a room, share a 4-letter code, friends join, host starts | [design](features/lobby/design.md) |
+| Netcode | in progress | MVP | Server runs everything incl. movement; clients send inputs, predict their own moves, draw others 80 ms back | [design](features/netcode/design.md) |
 | HUD | idea | MVP | Health, ammo, phase timer, scoreboard, kill feed | — |
 | Audio | idea | MVP | Silly SFX for shots, hits, explosions and deaths | — |
 | Ragdolls | idea | later | Physics ragdoll on death | — |
@@ -46,7 +46,7 @@ pick an item → place it → fight through everyone's traps → score → arena
 | More content | idea | later | More arenas, weapons and traps | — |
 
 ## Milestones
-1. **M1, single-player greybox:** round flow, combat, landmine + spinning blade + bounce pad, against 3 dummy targets that wander · done when: a 5-round match runs with traps persisting between rounds and the scoreboard matching every kill.
+1. **M1, single-player greybox (done):** round flow, combat, landmine + spinning blade + bounce pad, against 3 dummy targets that wander · done when: a 5-round match runs with traps persisting between rounds and the scoreboard matching every kill.
 2. **M2, multiplayer:** lobby, netcode · done when: 4 browser clients finish a match together with the server deciding every hit.
 3. **M3, MVP content:** all traps, arena, HUD, audio · done when: friends play a full match without help.
 
@@ -58,16 +58,21 @@ pick an item → place it → fight through everyone's traps → score → arena
 | D-002 | 2026-12-17 | React Three Fiber + Rapier + Colyseus | Babylon.js; plain three.js; PlayroomKit (host-run) | user wants three.js and to learn; server-side hit checks won't be outgrown | all |
 | D-003 | 2026-12-17 | Build the loop single-player (M1) before any netcode | multiplayer from day one | if the loop isn't fun alone, networking won't fix it, and reworking is cheaper | milestones |
 | D-004 | 2026-12-17 | Traps detect hits with plain geometry on capsule positions (`shared/src/trapLogic.ts`), not Rapier sensors | Rapier sensor colliders with intersection events | Rapier doesn't report kinematic-vs-fixed sensor contacts by default; pure functions are unit-testable and can run on the server in M2 | [traps](features/traps/implementation.md) |
-| D-005 | 2026-12-17 | In M1, three dummies stand in for friends: they pick, place and score like players but only wander in fights | player-only rounds; bots that shoot | the crate, first-come picks, trap-kill scoring and the scoreboard need other owners to mean anything | [round flow](features/round-flow/implementation.md) |
+| D-005 | 2026-12-17 | In M1, three dummies stand in for friends: they pick, place and score like players but only wander in fights (superseded by D-007) | player-only rounds; bots that shoot | the crate, first-come picks, trap-kill scoring and the scoreboard need other owners to mean anything | [round flow](features/round-flow/implementation.md) |
+| D-006 | 2026-12-17 | The server moves every player (Rapier on the server); clients predict their own movement and reconcile, using Colyseus 0.18's input queue, `Predict` reconciler and rewind | clients move themselves and report positions; server moves only on suspicion | user's choice; knockback and traps are the game, so the server must own positions; Colyseus 0.18 ships prediction and rewind | [netcode](features/netcode/design.md) |
+| D-007 | 2026-12-17 | Online rooms are humans only; the M1 dummies are removed | keep dummies to fill empty slots | user's choice; 2 players are enough to test, and bots would need their own AI work | [lobby](features/lobby/design.md) |
+| D-008 | 2026-12-17 | Movement is one shared step on `rapier3d-compat` 0.21 that moves a single "mover" capsule per call; players don't collide with each other | a full shared Rapier world with every player body; player-player blocking | each player's step is then a pure function of (state, input), which replay needs; walking through friends costs little in a chaos game | [netcode](features/netcode/implementation.md) |
 
 ## Open questions
 - **Assumptions to confirm:** third-person fight camera; overhead placing camera; traps hurt their owner; every number marked `[ASSUMPTION]` in the feature notes.
 - **Risks:**
   - *Is fighting in a full arena fun, or just random?* Find out in M1 with 5+ rounds of traps.
   - *Arena clutter* by round 10 (40 items). Watch frame rate and readability in M1; the bomb and item cap are the levers.
-  - *Netcode for hitscan* on a home-region server. Test at 150 ms simulated lag in M2.
+  - *Netcode for hitscan* on a home-region server. Test at 150 ms simulated lag in M2 (not done yet).
+  - *Bundle size:* Rapier 0.21's compat build inlines its WASM; the client bundle is 5.9 MB (2.1 MB gzipped).
 
 ## Change log
 **0.1 (2026-12-17):** first draft; round flow, traps and combat designed.
+**0.4 (2026-12-17):** M2 multiplayer in progress: [lobby](features/lobby/design.md) and [netcode](features/netcode/design.md) built on Colyseus 0.18; rules moved to the server; D-006, D-007, D-008 logged.
 **0.3 (2026-12-17):** [round flow](features/round-flow/implementation.md) and the first three [traps](features/traps/implementation.md) in progress; D-004, D-005 logged.
 **0.2 (2026-12-17):** starter monorepo; [combat](features/combat/implementation.md) in progress; [architecture](ARCHITECTURE.md) added.

@@ -1,14 +1,13 @@
 import * as THREE from 'three';
-import type { ItemId, PlacedItem, Rotation } from '@sabotown/shared';
-import { useGame, type CrateSlot, type MatchPhase } from '../stores/game';
-import { fighters, isAlive } from '../systems/fighters';
-import { teleport } from '../systems/mover';
-import { advance, placeItem, startMatch } from '../systems/round';
-import { now } from '../systems/time';
+import { EYE_HEIGHT, type ItemId } from '@sabotown/shared';
+import { CAMERA_OFFSET } from '../config';
+import { input } from '../systems/input';
+import { net, send } from '../net/connection';
+import { useGame, type ConnStatus, type CrateSlot, type MatchPhase, type NetItem, type RosterEntry } from '../stores/game';
 
 // Everything is drawn in one WebGL canvas, so tests read game state from here (playtest skill).
-// The helpers set up a situation (skip a timer, put a trap somewhere); tests then check what the
-// game does by itself. Dev builds only; never shipped.
+// The dev helpers ask the server to set up a situation (skip a timer, put a trap somewhere);
+// the server accepts them only when it runs with SABOTOWN_DEV=1. Dev builds only.
 
 /** Per-frame values written by systems. Mutated in place, never React state. */
 export const debugView = {
@@ -17,39 +16,40 @@ export const debugView = {
   camera: null as THREE.Camera | null,
 };
 
-/** Dev-only switches the game reads. */
-export const debugFlags = {
-  /** Dummies stand still in fights, so trap tests aren't disturbed. */
-  freezeDummies: false,
-};
-
 export interface SabotownTestState {
   ready: boolean;
+  conn: ConnStatus;
+  error: string | null;
+  code: string;
+  myId: string;
+  hostId: string;
   phase: MatchPhase;
   round: number;
-  timeLeft: number;
+  secondsLeft: number;
   crate: CrateSlot[];
-  holding: Record<string, ItemId | undefined>;
-  items: PlacedItem[];
-  scores: Record<string, number>;
-  roundPoints: Record<string, number>;
+  items: NetItem[];
+  roster: RosterEntry[];
   winner: string | null;
+  /** The local player as drawn (predicted), plus HUD values. */
   player: { x: number; y: number; z: number; grounded: boolean; hp: number; alive: boolean; ammo: number; reloading: boolean };
-  fighters: { id: string; hp: number; alive: boolean; x: number; y: number; z: number }[];
+  /** Every player's latest server state. */
+  players: { id: string; name: string; hp: number; alive: boolean; x: number; y: number; z: number }[];
   feed: string[];
   drawCalls: number;
 }
 
 export interface SabotownTestHook {
   getState: () => SabotownTestState;
-  startMatch: () => void;
-  /** Ends the current phase now, as if its timer ran out. */
+  /** Ends the current phase now, as if its timer ran out (server dev op). */
   skipPhase: () => void;
-  /** Places an item through the normal placement rules; returns false if the spot is invalid. */
-  spawnItem: (itemId: ItemId, ownerId: string, x: number, z: number, rot?: Rotation) => boolean;
-  /** Moves a fighter's capsule centre to (x, y, z). */
-  teleport: (id: string, x: number, y: number, z: number) => void;
-  freezeDummies: (frozen: boolean) => void;
+  /** Places an item through the normal placement rules (server dev op). */
+  spawnItem: (itemId: ItemId, ownerId: string, x: number, z: number) => void;
+  /** Moves the local player's capsule centre to (x, y, z) (server dev op). */
+  teleport: (x: number, y: number, z: number) => void;
+  /** Ends everyone's spawn protection (server dev op). */
+  unprotect: () => void;
+  /** Turns the local player's camera so the crosshair points at a world point. */
+  aimAt: (x: number, y: number, z: number) => void;
   /** Page coordinates (CSS px) of a world point, for driving the mouse in tests. */
   worldToScreen: (x: number, y: number, z: number) => { x: number; y: number } | null;
 }
@@ -65,35 +65,48 @@ export function installTestHook(): void {
   window.__sabotown = {
     getState: () => {
       const g = useGame.getState();
+      const players: SabotownTestState['players'] = [];
+      for (const [id, p] of net.players) players.push({ id, name: p.name, hp: p.hp, alive: p.alive, x: p.x, y: p.y, z: p.z });
       return {
         ready: g.ready,
+        conn: g.conn,
+        error: g.error,
+        code: g.code,
+        myId: g.myId,
+        hostId: g.hostId,
         phase: g.phase,
         round: g.round,
-        timeLeft: Math.max(0, g.phaseEndsAt - now()),
+        secondsLeft: g.secondsLeft,
         crate: g.crate,
-        holding: g.holding,
         items: g.items,
-        scores: g.scores,
-        roundPoints: g.roundPoints,
+        roster: g.roster,
         winner: g.winner,
         player: { ...debugView.player, hp: g.hp, alive: g.alive, ammo: g.ammo, reloading: g.reloading },
-        fighters: [...fighters.values()].map((f) => {
-          const p = f.body?.translation() ?? { x: 0, y: 0, z: 0 };
-          return { id: f.id, hp: f.hp, alive: isAlive(f), x: p.x, y: p.y, z: p.z };
-        }),
+        players,
         feed: g.feed.map((f) => f.text),
         drawCalls: debugView.renderer?.info.render.calls ?? 0,
       };
     },
-    startMatch,
-    skipPhase: advance,
-    spawnItem: (itemId, ownerId, x, z, rot = 0) => placeItem(itemId, ownerId, x, z, rot),
-    teleport: (id, x, y, z) => {
-      const f = fighters.get(id);
-      if (f?.body) teleport(f.body, f.mover, [x, y, z]);
-    },
-    freezeDummies: (frozen) => {
-      debugFlags.freezeDummies = frozen;
+    skipPhase: () => send('dev', { op: 'skip' }),
+    spawnItem: (itemId, ownerId, x, z) => send('dev', { op: 'spawnItem', itemId, ownerId, x, z }),
+    teleport: (x, y, z) => send('dev', { op: 'teleport', x, y, z }),
+    unprotect: () => send('dev', { op: 'unprotect' }),
+    aimAt: (x, y, z) => {
+      // The camera sits behind the shoulder and moves with the aim, so converge in a few passes.
+      const q = new THREE.Quaternion();
+      const e = new THREE.Euler(0, 0, 0, 'YXZ');
+      const cam = new THREE.Vector3();
+      const p = debugView.player;
+      for (let i = 0; i < 8; i++) {
+        q.setFromEuler(e.set(input.pitch, input.yaw, 0));
+        cam.set(CAMERA_OFFSET[0], CAMERA_OFFSET[1], CAMERA_OFFSET[2]).applyQuaternion(q);
+        cam.add(new THREE.Vector3(p.x, p.y + EYE_HEIGHT, p.z));
+        const dx = x - cam.x;
+        const dy = y - cam.y;
+        const dz = z - cam.z;
+        input.yaw = Math.atan2(-dx, -dz);
+        input.pitch = Math.atan2(dy, Math.hypot(dx, dz));
+      }
     },
     worldToScreen: (x, y, z) => {
       const { camera, renderer } = debugView;
