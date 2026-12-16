@@ -16,29 +16,28 @@ import {
   BLASTER_RELOAD_S,
   CollisionGroup,
   JUMP_VELOCITY,
-  KILL_PLANE_Y,
   PLAYER_HEIGHT,
   PLAYER_RADIUS,
-  RESPAWN_DELAY_S,
-  SPAWN_POINTS,
   WALK_SPEED,
   type BodyTag,
 } from '@sabotown/shared';
 import { CAMERA_MIN_DISTANCE, CAMERA_OFFSET, EYE_HEIGHT, MUZZLE_OFFSET } from '../../config';
 import { input } from '../../systems/input';
-import { createMover, stepMover, teleport, useCharacterController } from '../../systems/mover';
+import { stepMover, useCharacterController } from '../../systems/mover';
 import { createFireClock, shotsDue } from '../../systems/fireClock';
 import { fireShot } from '../../systems/shooting';
+import { getFighter, isAlive, updateLife, yawTowardCentre } from '../../systems/fighters';
+import { PLAYER_ID } from '../../systems/roster';
 import { now } from '../../systems/time';
 import { useGame } from '../../stores/game';
 import { debugView } from '../../debug/testHook';
 
 const HALF_HEIGHT = PLAYER_HEIGHT / 2 - PLAYER_RADIUS;
-const SPAWN = SPAWN_POINTS[0] ?? [0, 1, 0];
-/** Yaw that faces the arena centre from a spawn point (forward is -Z at yaw 0). */
-const yawTowardCentre = (p: readonly [number, number, number]) => Math.atan2(p[0], p[2]);
-const playerTag: BodyTag = { kind: 'player', id: 'local' };
+const fighter = getFighter(PLAYER_ID);
+const playerTag: BodyTag = { kind: 'fighter', id: PLAYER_ID };
 const playerGroups = interactionGroups(CollisionGroup.PLAYER);
+const WHITE = new THREE.Color('#ffffff');
+const BASE = new THREE.Color(fighter.color);
 
 // Scratch objects, reused every frame (no allocations in the loop).
 const _forward = new THREE.Vector3();
@@ -53,27 +52,29 @@ export function Player() {
   const body = useRef<RapierRigidBody>(null);
   const collider = useRef<RapierCollider>(null);
   const visual = useRef<THREE.Group>(null);
+  const material = useRef<THREE.MeshStandardMaterial>(null);
   const rapierCtx = useRapier();
   const { world, rapier } = rapierCtx;
   const camera = useThree((s) => s.camera);
-
-  const sim = useMemo(
-    () => ({ mover: createMover(), fire: createFireClock(), reloadEndsAt: 0, respawnAt: 0 }),
-    [],
-  );
   const controller = useCharacterController();
+
+  const sim = useMemo(() => ({ fire: createFireClock(), reloadEndsAt: 0 }), []);
   const camRay = useMemo(() => new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 }), [rapier]);
 
   useEffect(() => {
-    input.yaw = yawTowardCentre(SPAWN);
+    fighter.body = body.current;
+    input.yaw = yawTowardCentre(fighter.spawn);
     useGame.getState().setReady();
+    return () => {
+      fighter.body = null;
+    };
   }, []);
 
-  // Movement runs on the fixed physics step.
+  // Movement runs on the fixed physics step, only during fights.
   useBeforePhysicsStep((w) => {
     const b = body.current;
     const c = collider.current;
-    if (!b || !c || !controller.current || sim.respawnAt) return;
+    if (!b || !c || !controller.current || !isAlive(fighter) || useGame.getState().phase !== 'fight') return;
 
     _forward.set(-Math.sin(input.yaw), 0, -Math.cos(input.yaw));
     _right.set(Math.cos(input.yaw), 0, -Math.sin(input.yaw));
@@ -84,13 +85,12 @@ export function Player() {
     if (input.isDown('KeyA')) _wish.sub(_right);
     if (_wish.lengthSq() > 0) _wish.normalize().multiplyScalar(WALK_SPEED);
 
-    if (input.jumpQueued && sim.mover.grounded) sim.mover.vy = JUMP_VELOCITY;
+    if (input.jumpQueued && fighter.mover.grounded) fighter.mover.vy = JUMP_VELOCITY;
     input.jumpQueued = false;
 
-    stepMover(controller.current, b, c, sim.mover, _wish, w.timestep);
+    stepMover(controller.current, b, c, fighter.mover, _wish, w.timestep);
   });
 
-  // Camera, death, respawn and the gun run every rendered frame.
   useFrame(() => {
     const b = body.current;
     const v = visual.current;
@@ -98,25 +98,19 @@ export function Player() {
     const t = now();
     const game = useGame.getState();
 
-    // Death and respawn
+    updateLife(fighter);
     const pos = b.translation();
-    if (!sim.respawnAt && pos.y < KILL_PLANE_Y) {
-      sim.respawnAt = t + RESPAWN_DELAY_S;
-      game.playerDied('fell off the arena');
-    }
-    if (sim.respawnAt && t >= sim.respawnAt) {
-      sim.respawnAt = 0;
-      teleport(b, sim.mover, SPAWN);
-      input.yaw = yawTowardCentre(SPAWN);
-      game.playerRespawned();
-    }
     debugView.player.x = pos.x;
     debugView.player.y = pos.y;
     debugView.player.z = pos.z;
-    debugView.player.grounded = sim.mover.grounded;
+    debugView.player.grounded = fighter.mover.grounded;
+    v.rotation.y = input.yaw;
+    if (material.current) material.current.color.copy(t < fighter.flashUntil ? WHITE : BASE);
+
+    // Outside fights the build camera (scene/CameraRig) owns the camera.
+    if (game.phase !== 'fight' || !isAlive(fighter)) return;
 
     // Third-person camera over the right shoulder, pulled in when a wall is in the way.
-    v.rotation.y = input.yaw;
     v.getWorldPosition(_eye);
     _eye.y += EYE_HEIGHT;
     _euler.set(input.pitch, input.yaw, 0);
@@ -139,19 +133,20 @@ export function Player() {
     if (game.reloading && t >= sim.reloadEndsAt) game.finishReload();
     const wantsReload = input.reloadQueued || game.ammo === 0;
     input.reloadQueued = false;
-    if (wantsReload && !game.reloading && game.ammo < BLASTER_MAGAZINE && game.alive) {
+    if (wantsReload && !game.reloading && game.ammo < BLASTER_MAGAZINE) {
       sim.reloadEndsAt = t + BLASTER_RELOAD_S;
       game.startReload();
     }
 
-    // Fire
-    const canFire = input.fireHeld && game.alive && !game.reloading;
+    // Fire. Shooting ends spawn protection early (combat rule 5).
+    const canFire = input.fireHeld && !game.reloading;
     const shots = shotsDue(sim.fire, t, canFire, 1 / BLASTER_FIRE_RATE, game.ammo);
     if (shots > 0) {
+      fighter.protectedUntil = 0;
       v.getWorldPosition(_muzzle);
       _muzzle.addScaledVector(_right.set(Math.cos(input.yaw), 0, -Math.sin(input.yaw)), MUZZLE_OFFSET[0]);
       _muzzle.y += MUZZLE_OFFSET[1];
-      for (let i = 0; i < shots; i++) fireShot(rapierCtx, b, camera, _muzzle);
+      for (let i = 0; i < shots; i++) fireShot(rapierCtx, PLAYER_ID, b, camera, _muzzle);
       game.spendAmmo(shots);
     }
   });
@@ -161,7 +156,7 @@ export function Player() {
       ref={body}
       type="kinematicPosition"
       colliders={false}
-      position={[SPAWN[0], SPAWN[1], SPAWN[2]]}
+      position={[fighter.spawn[0], fighter.spawn[1], fighter.spawn[2]]}
       userData={playerTag}
       collisionGroups={playerGroups}
     >
@@ -169,7 +164,7 @@ export function Player() {
       <group ref={visual}>
         <mesh castShadow>
           <capsuleGeometry args={[PLAYER_RADIUS, HALF_HEIGHT * 2, 6, 12]} />
-          <meshStandardMaterial color="#ff8a3d" />
+          <meshStandardMaterial ref={material} color={fighter.color} />
         </mesh>
         {/* Visor shows which way the player faces (-Z). */}
         <mesh position={[0, 0.5, -PLAYER_RADIUS + 0.02]} castShadow>

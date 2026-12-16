@@ -1,6 +1,6 @@
 # Sabotown — Game Design Document
 
-**Version:** 0.2 · **Updated:** 2026-12-17 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log) · [Architecture](ARCHITECTURE.md)
+**Version:** 0.3 · **Updated:** 2026-12-17 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log) · [Architecture](ARCHITECTURE.md)
 
 ## Summary
 A browser 3D party shooter for 2–4 friends. Every round each player grabs an item from a crate, places it in the arena, then everyone fights in the arena they just booby-trapped. Traps stay for the whole match, so the arena gets more ridiculous every round. First to 15 points wins; most points come from kills, and the best ones come from your own trap.
@@ -33,8 +33,8 @@ pick an item → place it → fight through everyone's traps → score → arena
 
 | Feature | Status | Scope | Summary | Docs |
 |---|---|---|---|---|
-| Round flow | designed | MVP | Pick 10 s → place 20 s → fight 60 s → score 5 s; first to 15 points | [design](features/round-flow/design.md) |
-| Traps | designed | MVP | 5 hazards + 2 utilities, grid placement, persist all match, hurt everyone | [design](features/traps/design.md) |
+| Round flow | in progress | MVP | Pick 10 s → place 20 s → fight 60 s → score 5 s; first to 15 points | [design](features/round-flow/design.md) |
+| Traps | in progress | MVP | 5 hazards + 2 utilities, grid placement, persist all match, hurt everyone | [design](features/traps/design.md) |
 | Combat | in progress | MVP | 100 HP, one hitscan blaster, big knockback, 3 s respawn | [design](features/combat/design.md) |
 | Arena | idea | MVP | One ~40 × 40 m plain arena with 4 spawn zones, low cover and a fall-off edge | — |
 | Lobby | idea | MVP | Create a room, share a 4-letter code, friends join, host starts | — |
@@ -57,6 +57,8 @@ pick an item → place it → fight through everyone's traps → score → arena
 | D-001 | 2026-12-17 | Arena brawl: everyone fights in the shared trap arena | race to a goal with guns (closer to UCH) | user's choice; shooting is the core verb, no goal to design around | [round flow](features/round-flow/design.md) |
 | D-002 | 2026-12-17 | React Three Fiber + Rapier + Colyseus | Babylon.js; plain three.js; PlayroomKit (host-run) | user wants three.js and to learn; server-side hit checks won't be outgrown | all |
 | D-003 | 2026-12-17 | Build the loop single-player (M1) before any netcode | multiplayer from day one | if the loop isn't fun alone, networking won't fix it, and reworking is cheaper | milestones |
+| D-004 | 2026-12-17 | Traps detect hits with plain geometry on capsule positions (`shared/src/trapLogic.ts`), not Rapier sensors | Rapier sensor colliders with intersection events | Rapier doesn't report kinematic-vs-fixed sensor contacts by default; pure functions are unit-testable and can run on the server in M2 | [traps](features/traps/implementation.md) |
+| D-005 | 2026-12-17 | In M1, three dummies stand in for friends: they pick, place and score like players but only wander in fights | player-only rounds; bots that shoot | the crate, first-come picks, trap-kill scoring and the scoreboard need other owners to mean anything | [round flow](features/round-flow/implementation.md) |
 
 ## Open questions
 - **Assumptions to confirm:** third-person fight camera; overhead placing camera; traps hurt their owner; every number marked `[ASSUMPTION]` in the feature notes.
@@ -67,4 +69,5 @@ pick an item → place it → fight through everyone's traps → score → arena
 
 ## Change log
 **0.1 (2026-12-17):** first draft; round flow, traps and combat designed.
+**0.3 (2026-12-17):** [round flow](features/round-flow/implementation.md) and the first three [traps](features/traps/implementation.md) in progress; D-004, D-005 logged.
 **0.2 (2026-12-17):** starter monorepo; [combat](features/combat/implementation.md) in progress; [architecture](ARCHITECTURE.md) added.

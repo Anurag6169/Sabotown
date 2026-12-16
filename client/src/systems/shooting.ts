@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { RapierRigidBody, useRapier } from '@react-three/rapier';
-import { BLASTER_DAMAGE_BODY, BLASTER_DAMAGE_HEAD, BLASTER_RANGE, type BodyTag } from '@sabotown/shared';
-import { damageDummy } from './dummyRegistry';
+import { BLASTER_DAMAGE_BODY, BLASTER_DAMAGE_HEAD, BLASTER_RANGE, HIT_KNOCKBACK, type BodyTag } from '@sabotown/shared';
+import { damageFighter } from './fighters';
 import { spawnTracer } from '../entities/Tracers';
 
 type Rapier = ReturnType<typeof useRapier>;
@@ -13,6 +13,7 @@ const _camDir = new THREE.Vector3();
 const _aim = new THREE.Vector3();
 const _shotDir = new THREE.Vector3();
 const _end = new THREE.Vector3();
+const _push = new THREE.Vector3();
 let ray: InstanceType<Rapier['rapier']['Ray']> | null = null;
 
 /**
@@ -21,7 +22,13 @@ let ray: InstanceType<Rapier['rapier']['Ray']> | null = null;
  * 2. a ray from the muzzle to that point decides the hit, so cover in front of the gun blocks it.
  * In M2 this moves to the server; the client will only draw the tracer.
  */
-export function fireShot({ world, rapier }: Rapier, shooter: RapierRigidBody, camera: THREE.Camera, muzzle: THREE.Vector3): void {
+export function fireShot(
+  { world, rapier }: Rapier,
+  shooterId: string,
+  shooter: RapierRigidBody,
+  camera: THREE.Camera,
+  muzzle: THREE.Vector3,
+): void {
   ray ??= new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 });
 
   camera.getWorldDirection(_camDir);
@@ -40,9 +47,10 @@ export function fireShot({ world, rapier }: Rapier, shooter: RapierRigidBody, ca
 
   const body = hit?.collider.parent();
   const tag = body?.userData as BodyTag | undefined;
-  if (body && tag?.kind === 'dummy') {
+  if (body && tag?.kind === 'fighter' && tag.id !== shooterId) {
     const headshot = _end.y > body.translation().y + HEAD_ZONE;
-    damageDummy(tag.id, headshot ? BLASTER_DAMAGE_HEAD : BLASTER_DAMAGE_BODY, _shotDir, headshot);
+    _push.set(_shotDir.x, 0, _shotDir.z).normalize().multiplyScalar(HIT_KNOCKBACK);
+    damageFighter(tag.id, headshot ? BLASTER_DAMAGE_HEAD : BLASTER_DAMAGE_BODY, { by: shooterId, kind: 'weapon' }, _push);
   }
 }
 

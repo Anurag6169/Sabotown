@@ -14,5 +14,5 @@ export type CollisionGroupId = (typeof CollisionGroup)[keyof typeof CollisionGro
 /** What a rigid body is, stored in its userData so ray hits and contacts can identify it. */
 export type BodyTag =
   | { kind: 'arena' }
-  | { kind: 'player'; id: string }
-  | { kind: 'dummy'; id: string };
+  | { kind: 'fighter'; id: string }
+  | { kind: 'trap'; uid: number };

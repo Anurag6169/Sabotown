@@ -1,6 +1,6 @@
 # Round flow
 
-**Status:** designed · **Updated:** 2026-12-17 · [GDD](../../GDD.md)
+**Status:** in progress · **Updated:** 2026-12-17 · [GDD](../../GDD.md) · [Implementation](implementation.md) · [Testing](testing.md)
 
 A match is a run of short rounds. Each round everyone adds one item to the arena, then fights in it, so the arena (and the joke) builds up. Serves *Everyone builds the problem* and *Short rounds, fast comebacks*.
 
@@ -46,3 +46,4 @@ A match is a run of short rounds. Each round everyone adds one item to the arena
 
 ## History
 - 2026-12-17: designed.
+- 2026-12-17: in progress; single-player loop with 3 dummies standing in for friends (M1, [D-005](../../GDD.md#decisions)).

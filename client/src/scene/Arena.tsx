@@ -2,6 +2,7 @@ import { Grid } from '@react-three/drei';
 import { CuboidCollider, RigidBody, interactionGroups } from '@react-three/rapier';
 import {
   ARENA_SIZE,
+  COVER,
   CollisionGroup,
   PLACEMENT_GRID,
   SPAWN_NO_PLACE_RADIUS,
@@ -14,15 +15,6 @@ import {
 
 const arenaTag: BodyTag = { kind: 'arena' };
 const arenaGroups = interactionGroups(CollisionGroup.ARENA);
-
-/** [x, y, z] centre and [w, h, d] size, metres. Boxes 1 m tall can be jumped onto (jump 1.2 m); walls can't. */
-const COVER: { pos: [number, number, number]; size: [number, number, number] }[] = [
-  { pos: [0, 1, 0], size: [2, 2, 0.5] },
-  { pos: [-6, 0.5, 4], size: [2, 1, 2] },
-  { pos: [6, 0.5, -4], size: [2, 1, 2] },
-  { pos: [-8, 1, -7], size: [0.5, 2, 4] },
-  { pos: [8, 1, 7], size: [0.5, 2, 4] },
-];
 
 export function Arena() {
   const half = ARENA_SIZE / 2;
@@ -66,9 +58,9 @@ export function Arena() {
       />
 
       {COVER.map((c, i) => (
-        <RigidBody key={i} type="fixed" colliders="cuboid" position={c.pos} userData={arenaTag} collisionGroups={arenaGroups}>
+        <RigidBody key={i} type="fixed" colliders="cuboid" position={[...c.pos]} userData={arenaTag} collisionGroups={arenaGroups}>
           <mesh castShadow receiveShadow>
-            <boxGeometry args={c.size} />
+            <boxGeometry args={[...c.size]} />
             <meshStandardMaterial color="#8a9bb0" />
           </mesh>
         </RigidBody>

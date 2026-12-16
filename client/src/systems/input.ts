@@ -16,8 +16,15 @@ export const input = {
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
-/** Wires keyboard, mouse and pointer lock to `input`. Returns a cleanup function. */
-export function attachInput(canvas: HTMLCanvasElement, onLockChange: (locked: boolean) => void): () => void {
+/**
+ * Wires keyboard, mouse and pointer lock to `input`. A click on the canvas locks the pointer
+ * only when `canLock()` says so (during fights). Returns a cleanup function.
+ */
+export function attachInput(
+  canvas: HTMLCanvasElement,
+  onLockChange: (locked: boolean) => void,
+  canLock: () => boolean,
+): () => void {
   const onKeyDown = (e: KeyboardEvent) => {
     keys.add(e.code);
     if (e.code === 'Space' && !e.repeat) input.jumpQueued = true;
@@ -29,19 +36,21 @@ export function attachInput(canvas: HTMLCanvasElement, onLockChange: (locked: bo
     input.fireHeld = false;
   };
   const onClick = () => {
-    if (document.pointerLockElement !== canvas) {
+    if (canLock() && document.pointerLockElement !== canvas) {
       // Some browsers return a promise that rejects when lock is refused; others return nothing.
       void Promise.resolve(canvas.requestPointerLock()).catch(() => {});
     }
   };
+  // Ask the document, not `input.locked`: pointerlockchange can arrive after the first mousedown.
+  const isLocked = () => document.pointerLockElement === canvas;
   const onMouseDown = (e: MouseEvent) => {
-    if (input.locked && e.button === 0) input.fireHeld = true;
+    if (isLocked() && e.button === 0) input.fireHeld = true;
   };
   const onMouseUp = (e: MouseEvent) => {
     if (e.button === 0) input.fireHeld = false;
   };
   const onMouseMove = (e: MouseEvent) => {
-    if (!input.locked) return;
+    if (!isLocked()) return;
     input.yaw -= e.movementX * MOUSE_SENSITIVITY;
     input.pitch = clamp(input.pitch - e.movementY * MOUSE_SENSITIVITY, PITCH_MIN, PITCH_MAX);
   };

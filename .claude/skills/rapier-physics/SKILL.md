@@ -33,10 +33,13 @@ Defined once in `shared/physics.ts` and used everywhere via `interactionGroups`:
 - Debris doesn't block players' movement checks if it makes the game janky - decide per prop.
 - Trap sensors only detect PLAYER (and DEBRIS if the trap should be set off by objects).
 
-## Traps trigger with sensors
-- Give the trigger area a collider with `sensor` and handle `onIntersectionEnter` /
-  `onIntersectionExit`. Sensors don't push anything.
-- Read the other body's identity from `userData` (set `userData={{ kind: 'player', id }}` on bodies).
+## Traps trigger with geometry, not sensors (D-004)
+- Trap hits are pure functions in `shared/src/trapLogic.ts` on capsule centres, run once per
+  fixed step by `client/src/systems/trapRuntime.ts`. Don't use Rapier sensors for them:
+  Rapier doesn't report kinematic (players) vs fixed (traps) sensor contacts by default, and
+  the same functions must run on the server in M2. Unit-test each new hit test.
+- Give traps a solid collider only where they should block movement (blade post, pad top).
+- Read the other body's identity from `userData` (`BodyTag` in `shared/src/physics.ts`, e.g. `{ kind: 'fighter', id }`).
 - In multiplayer, trigger handling runs on the **server**; the client only plays effects.
 
 ## Player movement

@@ -36,6 +36,10 @@ export const LANDMINE = {
   damageCentre: 100,
   damageEdge: 30,
   knockback: 12,
+  /** Upward speed added by the blast, m/s. */
+  lift: 6,
+  /** Delay before a mine caught in another blast goes off, s. */
+  chainDelayS: 0.15,
 } as const;
 
 export const SPINNING_BLADE = {
@@ -44,10 +48,20 @@ export const SPINNING_BLADE = {
   damage: 40,
   perPlayerCooldownS: 0.5,
   knockback: 8,
+  /** Height of the blade above the floor, m (waist height; a 1.2 m jump clears it). */
+  height: 1,
+  /** Half thickness of the blade bar, m. */
+  halfThickness: 0.1,
+  /** Radius of the central post, which blocks movement, m. */
+  postRadius: 0.25,
 } as const;
 
 export const BOUNCE_PAD = {
   launchSpeed: 15,
+  /** Pad top above the floor, m. */
+  height: 0.2,
+  /** Per-player re-trigger cooldown, s. */
+  cooldownS: 0.3,
 } as const;
 
 export const AUTO_TURRET = {

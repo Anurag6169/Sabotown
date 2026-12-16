@@ -1,6 +1,6 @@
 # Traps
 
-**Status:** designed · **Updated:** 2026-12-17 · [GDD](../../GDD.md)
+**Status:** in progress · **Updated:** 2026-12-17 · [GDD](../../GDD.md) · [Implementation](implementation.md) · [Testing](testing.md)
 
 The items players pick and place each round. Hazards make the arena dangerous; utilities change its shape. They are the only hazards in the game, and they hurt everyone, owner included. Serves *Everyone builds the problem*, *Chaos over fairness* and *Readable mess*.
 
@@ -15,9 +15,9 @@ The items players pick and place each round. Hazards make the arena dangerous; u
 ## Items
 | Item | Type | Behaviour | Numbers [ASSUMPTION] |
 |---|---|---|---|
-| Landmine | hazard | Explodes when a player enters its trigger; single-use per fight | trigger r 1 m, arms 1 s after fight start, blast r 3 m, 100 dmg at centre → 30 at edge, knockback 12 m/s |
-| Spinning blade | hazard | Rotating blade at waist height | r 2 m, 1 rev/s, 40 dmg, 0.5 s per-player hit cooldown, knockback 8 m/s |
-| Bounce pad | hazard | Launches players upward; no damage (falls do the work) | launch 15 m/s up |
+| Landmine | hazard | Explodes when a player enters its trigger; single-use per fight | trigger r 1 m, arms 1 s after fight start, blast r 3 m, 100 dmg at centre → 30 at edge (horizontal distance), knockback 12 m/s plus 6 m/s upward, chained mines go off 0.15 s later |
+| Spinning blade | hazard | Two-ended bar spinning at waist height around a post that blocks movement | r 2 m, 1 m above the floor (a 1.2 m jump clears it), 1 rev/s, 40 dmg, 0.5 s per-player hit cooldown, knockback 8 m/s, post r 0.25 m |
+| Bounce pad | hazard | Launches players upward; no damage (falls do the work) | launch 15 m/s up, 0.2 m tall, 0.3 s per-player re-trigger cooldown |
 | Auto-turret | hazard | Turns to the nearest player in sight and shoots; can be destroyed | range 15 m, turn 90°/s, 1 shot / 0.8 s, 10 dmg, 150 HP (repairs each round) |
 | Explosive barrel | hazard | Explodes when shot or hit by a blast; single-use per fight | 30 HP, blast r 3 m, 80 dmg at centre → 20 at edge, knockback 14 m/s |
 | Wall | utility | 2 × 2 × 0.5 m cover block; blocks shots | indestructible |
@@ -38,7 +38,9 @@ The items players pick and place each round. Hazards make the arena dangerous; u
 
 ## Open questions
 - [ASSUMPTION] Traps hurt their owner. If owners feel cheated, try "owner takes half damage" before turning it off.
+- M1 places items on the floor only; placing on top of walls waits for the wall item.
 - [ASSUMPTION] Wall and bomb are in the crate pool with the 5 hazards. M1 uses only landmine, blade and bounce pad.
 
 ## History
 - 2026-12-17: designed.
+- 2026-12-17: in progress; landmine, spinning blade and bounce pad built (M1). Geometry numbers added. See [D-004](../../GDD.md#decisions).
