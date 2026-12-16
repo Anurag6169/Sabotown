@@ -1,6 +1,6 @@
 # Combat
 
-**Status:** designed · **Updated:** 2026-12-17 · [GDD](../../GDD.md)
+**Status:** in progress · **Updated:** 2026-12-17 · [GDD](../../GDD.md) · [Implementation](implementation.md) · [Testing](testing.md)
 
 Moving and shooting during the fight phase. Kills are slow enough that a fight is a chase, and every hit shoves you, so players are always one hit from being knocked into a trap. Serves *Chaos over fairness* and *Short rounds, fast comebacks*.
 
@@ -23,6 +23,7 @@ Moving and shooting during the fight phase. Kills are slow enough that a fight i
 | Magazine / reload | 12 / 1.5 [ASSUMPTION] | shots / s | — |
 | Range | 100, no falloff | m | — |
 | Hit knockback | 3 [ASSUMPTION] | m/s | getting juggled to death |
+| Knockback decay | 4 [ASSUMPTION] | per s (exponential) | do pushes feel like shoves or slides? |
 | Walk speed | 6 [ASSUMPTION] | m/s | can you dodge a blade? |
 | Jump height | 1.2 | m | can you jump onto a wall (2 m)? should be no |
 | Respawn delay | 3 | s | — |
@@ -42,3 +43,4 @@ Moving and shooting during the fight phase. Kills are slow enough that a fight i
 
 ## History
 - 2026-12-17: designed.
+- 2026-12-17: in progress; starter sandbox (movement, blaster, dummies). Knockback decay added.

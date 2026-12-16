@@ -1,0 +1,73 @@
+import { MOUSE_SENSITIVITY, PITCH_MAX, PITCH_MIN } from '../config';
+
+// Mutable input state read every frame by systems. Not React state: changing it never re-renders.
+// Keys use KeyboardEvent.code, which is the physical key, so WASD also works on AZERTY.
+const keys = new Set<string>();
+
+export const input = {
+  yaw: 0,
+  pitch: -0.15,
+  fireHeld: false,
+  jumpQueued: false,
+  reloadQueued: false,
+  locked: false,
+  isDown: (code: string): boolean => keys.has(code),
+};
+
+const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+
+/** Wires keyboard, mouse and pointer lock to `input`. Returns a cleanup function. */
+export function attachInput(canvas: HTMLCanvasElement, onLockChange: (locked: boolean) => void): () => void {
+  const onKeyDown = (e: KeyboardEvent) => {
+    keys.add(e.code);
+    if (e.code === 'Space' && !e.repeat) input.jumpQueued = true;
+    if (e.code === 'KeyR' && !e.repeat) input.reloadQueued = true;
+  };
+  const onKeyUp = (e: KeyboardEvent) => keys.delete(e.code);
+  const onBlur = () => {
+    keys.clear();
+    input.fireHeld = false;
+  };
+  const onClick = () => {
+    if (document.pointerLockElement !== canvas) {
+      // Some browsers return a promise that rejects when lock is refused; others return nothing.
+      void Promise.resolve(canvas.requestPointerLock()).catch(() => {});
+    }
+  };
+  const onMouseDown = (e: MouseEvent) => {
+    if (input.locked && e.button === 0) input.fireHeld = true;
+  };
+  const onMouseUp = (e: MouseEvent) => {
+    if (e.button === 0) input.fireHeld = false;
+  };
+  const onMouseMove = (e: MouseEvent) => {
+    if (!input.locked) return;
+    input.yaw -= e.movementX * MOUSE_SENSITIVITY;
+    input.pitch = clamp(input.pitch - e.movementY * MOUSE_SENSITIVITY, PITCH_MIN, PITCH_MAX);
+  };
+  const onPointerLockChange = () => {
+    input.locked = document.pointerLockElement === canvas;
+    if (!input.locked) input.fireHeld = false;
+    onLockChange(input.locked);
+  };
+
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', onBlur);
+  canvas.addEventListener('click', onClick);
+  window.addEventListener('mousedown', onMouseDown);
+  window.addEventListener('mouseup', onMouseUp);
+  window.addEventListener('mousemove', onMouseMove);
+  document.addEventListener('pointerlockchange', onPointerLockChange);
+
+  return () => {
+    window.removeEventListener('keydown', onKeyDown);
+    window.removeEventListener('keyup', onKeyUp);
+    window.removeEventListener('blur', onBlur);
+    canvas.removeEventListener('click', onClick);
+    window.removeEventListener('mousedown', onMouseDown);
+    window.removeEventListener('mouseup', onMouseUp);
+    window.removeEventListener('mousemove', onMouseMove);
+    document.removeEventListener('pointerlockchange', onPointerLockChange);
+  };
+}

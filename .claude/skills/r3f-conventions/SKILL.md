@@ -13,7 +13,7 @@ Before using an API you are not sure of, look it up with the Context7 MCP
 - 1 unit = 1 metre. Y is up. Player capsule is ~1.8 m tall.
 - Angles in radians. Store constants (speeds, sizes, timers) in `shared/constants.ts`, not inline.
 
-## Folder layout (planned monorepo)
+## Folder layout (pnpm monorepo; `server/` arrives in M2)
 ```
 client/src/
   scene/        arena, lighting, sky
@@ -21,6 +21,8 @@ client/src/
   systems/      per-frame logic hooks (movement, shooting, trap ticks)
   ui/           HTML overlay: HUD, lobby, menus (not inside <Canvas>)
   stores/       Zustand stores
+  debug/        dev-only test hook (window.__sabotown)
+  config.ts     client-only feel settings (camera, mouse); gameplay numbers stay in shared/
   assets/       generated gltfjsx components
 shared/         types, item/trap definitions, constants (client + server)
 server/         Colyseus rooms
@@ -31,6 +33,11 @@ server/         Colyseus rooms
 - **Never call React `setState` or a Zustand setter every frame.** Mutate refs (`ref.current.position`) instead.
 - Read Zustand inside `useFrame` with `useGameStore.getState()`, not with the hook (no re-render).
 - React state is for things that change rarely: round phase, scores, inventory, menus.
+
+## React Strict Mode
+Dev runs effects twice (mount, unmount, mount). Anything with a cleanup, such as a Rapier
+character controller or a registry entry, must be created in the same `useEffect` that
+frees it, never in `useMemo` (see `useCharacterController` in `client/src/systems/mover.ts`).
 
 ## No allocations in hot paths
 - Do not write `new Vector3()`, `new Quaternion()`, `new Color()` or new materials/geometries inside `useFrame` or event handlers that fire often.
@@ -51,16 +58,19 @@ server/         Colyseus rooms
 - Traps removed between matches must free their resources.
 
 ## Canvas setup
-- `<Canvas shadows dpr={[1, 2]} camera={{ fov: 75 }}>`; wrap content in `<Suspense>`.
+- `<Canvas shadows="percentage" dpr={[1, 1.5]} camera={{ fov: 75 }}>`; wrap content in `<Suspense>`.
+  Plain `shadows` asks for PCFSoftShadowMap, which three r187 removed (it logs a warning and falls back).
 - Use drei `<PerformanceMonitor>` to lower dpr/effects on slow machines.
 - Keep HUD/menus as normal HTML over the canvas, not drei `<Html>` (that's for world-space labels like name tags).
 
 ## Debug tools
 - `leva` for live-tweaking values (trap damage, speeds). Only in dev builds.
-- `r3f-perf` `<Perf />` in dev to watch draw calls, triangles and FPS. Aim: < 200 draw calls, 60 FPS on a mid laptop.
+- drei `<StatsGl />` in dev (leva toggle "stats") for FPS and frame time. Draw calls: `window.__sabotown.getState().drawCalls`
+  (from `renderer.info`). Aim: < 200 draw calls, 60 FPS on a mid laptop.
+- Don't add `r3f-perf`: it is unmaintained and pulls in a React 18 copy of drei.
 
 ## Checklist before finishing a scene change
 - [ ] No setState/allocations per frame
 - [ ] Repeated objects instanced or pooled
 - [ ] Constants in `shared/`
-- [ ] Draw calls checked in `<Perf />`
+- [ ] FPS checked in `<StatsGl />`, draw calls in the test hook

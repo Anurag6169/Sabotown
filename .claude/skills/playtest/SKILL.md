@@ -17,8 +17,14 @@ window.__sabotown = {
   // helpers for tests, e.g. teleport(id, pos), forcePhase(phase), spawnTrap(type, pos)
 };
 ```
-If it doesn't exist yet, add it before writing tests. Never ship it in production builds
+It lives in `client/src/debug/testHook.ts`; extend it when a feature adds state tests need. Never ship it in production builds
 (guard with `import.meta.env.DEV`).
+
+## Automated smoke tests
+`pnpm e2e` runs `e2e/*.spec.ts` with `@playwright/test` against `pnpm dev`, in the installed
+Edge (`PW_CHANNEL=chrome` for Chrome). Each test collects page errors and HTTP >= 400
+responses and fails on any. Click `canvas[data-engine]` (the game canvas, not the stats
+panels) to get pointer lock, which works in headless Edge.
 
 ## Manual check with the Playwright MCP
 1. Start the dev server(s) (client via Vite; server once multiplayer exists).
@@ -44,5 +50,5 @@ judge correctness, not FPS, in headless runs.
 ## Before inviting friends
 - [ ] Full loop runs 5+ rounds with 4 clients without errors in console
 - [ ] Rejoin after refresh works (or fails gracefully)
-- [ ] 60 FPS on a mid laptop in a real (non-headless) browser, checked with r3f-perf
+- [ ] 60 FPS on a mid laptop in a real (non-headless) browser, checked with `<StatsGl />`
 - [ ] Production build (`vite build` + preview) works, not just dev

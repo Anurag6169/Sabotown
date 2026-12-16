@@ -1,0 +1,16 @@
+{
+  "name": "@sabotown/shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "echo \"shared: no tests yet\""
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}

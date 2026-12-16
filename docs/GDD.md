@@ -1,6 +1,6 @@
 # Sabotown — Game Design Document
 
-**Version:** 0.1 · **Updated:** 2026-12-17 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log)
+**Version:** 0.2 · **Updated:** 2026-12-17 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log) · [Architecture](ARCHITECTURE.md)
 
 ## Summary
 A browser 3D party shooter for 2–4 friends. Every round each player grabs an item from a crate, places it in the arena, then everyone fights in the arena they just booby-trapped. Traps stay for the whole match, so the arena gets more ridiculous every round. First to 15 points wins; most points come from kills, and the best ones come from your own trap.
@@ -35,7 +35,7 @@ pick an item → place it → fight through everyone's traps → score → arena
 |---|---|---|---|---|
 | Round flow | designed | MVP | Pick 10 s → place 20 s → fight 60 s → score 5 s; first to 15 points | [design](features/round-flow/design.md) |
 | Traps | designed | MVP | 5 hazards + 2 utilities, grid placement, persist all match, hurt everyone | [design](features/traps/design.md) |
-| Combat | designed | MVP | 100 HP, one hitscan blaster, big knockback, 3 s respawn | [design](features/combat/design.md) |
+| Combat | in progress | MVP | 100 HP, one hitscan blaster, big knockback, 3 s respawn | [design](features/combat/design.md) |
 | Arena | idea | MVP | One ~40 × 40 m plain arena with 4 spawn zones, low cover and a fall-off edge | — |
 | Lobby | idea | MVP | Create a room, share a 4-letter code, friends join, host starts | — |
 | Netcode | idea | MVP | Colyseus room, server decides hits and trap triggers, clients send input | — |
@@ -67,3 +67,4 @@ pick an item → place it → fight through everyone's traps → score → arena
 
 ## Change log
 **0.1 (2026-12-17):** first draft; round flow, traps and combat designed.
+**0.2 (2026-12-17):** starter monorepo; [combat](features/combat/implementation.md) in progress; [architecture](ARCHITECTURE.md) added.
