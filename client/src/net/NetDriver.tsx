@@ -5,7 +5,7 @@ import { net } from './connection';
 
 // The one per-frame driver of the network (Colyseus Predict): advance the fixed-step clock,
 // then send exactly as many inputs as steps are due. The reconciler watches the input handle
-// and predicts each sent step with shared/src/sim.ts stepMove, the same code the server runs.
+// and predicts each sent step with shared/src/movement.ts stepMove, the same code the server runs.
 // Runs before every other frame callback (priority -1) so renderers read fresh values.
 
 export function NetDriver() {
@@ -21,6 +21,7 @@ export function NetDriver() {
       d.r = control ? (input.isDown('KeyD') ? 1 : 0) - (input.isDown('KeyA') ? 1 : 0) : 0;
       d.yaw = input.yaw;
       d.jump = control && input.jumpQueued;
+      d.crouch = control && (input.isDown('KeyC') || input.isDown('ShiftLeft'));
       input.jumpQueued = false;
       handle.send();
     }

@@ -36,6 +36,11 @@ import {
   pointsForDeath,
   resolveShot,
   rollCrate,
+  MoveMode,
+  defaultCharacter,
+  isCharacterId,
+  isHatId,
+  resetMovement,
   stepMove,
   survivalPoints,
   syncTraps,
@@ -122,6 +127,8 @@ export class Match {
     const p = new Player();
     p.name = name;
     p.slot = slot;
+    p.character = defaultCharacter(slot);
+    p.hat = 'none';
     p.hp = PLAYER_HP;
     p.alive = true;
     p.ammo = BLASTER_MAGAZINE;
@@ -143,18 +150,27 @@ export class Match {
     if (this.state.hostId === id) this.state.hostId = this.state.players.keys().next().value ?? '';
   }
 
+  /** Changes a player's looks. Any phase: it never changes the rules. Returns an error or null. */
+  customize(id: string, character: unknown, hat: unknown): string | null {
+    const p = this.state.players.get(id);
+    if (!p) return 'Not in this room';
+    if (character !== undefined) {
+      if (!isCharacterId(character)) return 'Unknown character';
+      p.character = character;
+    }
+    if (hat !== undefined) {
+      if (!isHatId(hat)) return 'Unknown hat';
+      p.hat = hat;
+    }
+    return null;
+  }
+
   private spawnPoint(p: Player): readonly [number, number, number] {
     return SPAWN_POINTS[p.slot % SPAWN_POINTS.length] ?? [0, 1, 0];
   }
 
   private teleport(p: Player, x: number, y: number, z: number): void {
-    p.x = Math.fround(x);
-    p.y = Math.fround(y);
-    p.z = Math.fround(z);
-    p.vy = 0;
-    p.kx = 0;
-    p.kz = 0;
-    p.grounded = false;
+    resetMovement(p, x, y, z);
   }
 
   /** At the spawn point, full health, standing still (outside fights). */
@@ -430,6 +446,7 @@ export class Match {
     if (lift > 0) {
       p.vy = Math.fround(Math.max(p.vy, 0) + lift);
       p.grounded = false;
+      p.mode = MoveMode.AIR; // knocked into the air: no slide or wall-run
     }
     if (p.hp <= 0) this.kill(id, p, credit, false);
   }
@@ -439,6 +456,8 @@ export class Match {
     if (!life || !p.alive) return;
     p.vy = Math.fround(speed);
     p.grounded = false;
+    p.mode = MoveMode.AIR;
+    p.airJumps = 1;
     life.lastHit = { ...credit, at: this.time };
   }
 

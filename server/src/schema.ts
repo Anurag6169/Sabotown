@@ -4,26 +4,40 @@ import { schema, t, type SchemaType } from '@colyseus/schema';
 // these definitions live only here; shared/ holds the plain shapes the client reads.
 
 /**
- * One connected player. The movement fields (x … active) are what the client's reconciler
+ * One connected player. The movement fields (x … slideCooldown) are what the client's reconciler
  * mirrors; the server writes them only through stepMove, damage, launches and spawns.
  */
 export const Player = schema(
   {
-    // Movement (shared/src/sim.ts MoveState). float32 = the precision stepMove rounds to.
+    // Movement (shared/src/movement.ts MoveState). float32 = the precision stepMove rounds to.
     x: t.float32(),
     y: t.float32(),
     z: t.float32(),
+    vx: t.float32(),
     vy: t.float32(),
+    vz: t.float32(),
     kx: t.float32(),
     kz: t.float32(),
     grounded: t.boolean(),
     active: t.boolean(),
+    /** MoveMode: 0 ground, 1 air, 2 slide, 3 wall-run. Also drives remote players' poses. */
+    mode: t.uint8(),
+    modeTime: t.float32(),
+    airTime: t.float32(),
+    airJumps: t.uint8(),
+    wallNx: t.float32(),
+    wallNz: t.float32(),
+    wallCooldown: t.float32(),
+    slideCooldown: t.float32(),
     /** Facing, from the latest input; remote players are drawn with it. */
     yaw: t.float32(),
 
     name: t.string(),
     /** Join slot 0-3: spawn point and colour. */
     slot: t.uint8(),
+    /** Looks only (shared/src/characters.ts): a CharacterId and a HatId. */
+    character: t.string(),
+    hat: t.string(),
     hp: t.int16(),
     alive: t.boolean(),
     ammo: t.uint8(),
@@ -83,13 +97,14 @@ export const ArenaState = schema(
 );
 export type ArenaState = SchemaType<typeof ArenaState>;
 
-/** One client input per fixed step (shared/src/sim.ts MoveCommand). Flat primitives only. */
+/** One client input per fixed step (shared/src/movement.ts MoveCommand). Flat primitives only. */
 export const MoveInput = schema(
   {
     f: t.int8(),
     r: t.int8(),
     yaw: t.float32(),
     jump: t.boolean(),
+    crouch: t.boolean(),
   },
   'MoveInput',
 );

@@ -4,7 +4,8 @@
 
 // --- World ---
 export const PHYSICS_STEP = 1 / 60;
-export const GRAVITY = 9.81;
+/** Player gravity, m/s². Heavier than Earth for snappy, Titanfall-style jumps (docs/features/movement/design.md). */
+export const GRAVITY = 20;
 export const KILL_PLANE_Y = -20;
 
 // --- Arena (docs/GDD.md feature index: Arena) ---
@@ -51,13 +52,52 @@ export const BLASTER_RELOAD_S = 1.5;
 export const BLASTER_RANGE = 100;
 export const HIT_KNOCKBACK = 3; // m/s added per hit
 export const KNOCKBACK_DECAY = 4; // per second (exponential)
-export const WALK_SPEED = 6;
-export const JUMP_HEIGHT = 1.2;
-export const JUMP_VELOCITY = Math.sqrt(2 * GRAVITY * JUMP_HEIGHT);
 export const RESPAWN_DELAY_S = 3;
 export const SPAWN_PROTECTION_S = 1.5;
 export const KILL_CREDIT_WINDOW_S = 5;
 export const LAG_COMP_CAP_MS = 200;
+
+// --- Movement (docs/features/movement/design.md) ---
+/** Strafing, backpedalling and the first instant of a run. */
+export const RUN_SPEED = 7;
+/** Holding forward sprints automatically. */
+export const SPRINT_SPEED = 10;
+/** Walking while holding crouch (too slow to slide). */
+export const CROUCH_SPEED = 3.5;
+export const GROUND_ACCEL = 12; // per second, × wish speed
+export const GROUND_FRICTION = 8; // per second
+/** Friction never stops you slower than this would (Quake "stop speed"). */
+export const STOP_SPEED = 3;
+export const AIR_ACCEL = 3; // per second, × wish speed; turns you without slowing you
+/** No movement ability pushes horizontal speed past this. */
+export const MAX_SPEED = 18;
+export const JUMP_HEIGHT = 1.2;
+export const JUMP_VELOCITY = Math.sqrt(2 * GRAVITY * JUMP_HEIGHT);
+export const DOUBLE_JUMP_HEIGHT = 1.1;
+export const DOUBLE_JUMP_VELOCITY = Math.sqrt(2 * GRAVITY * DOUBLE_JUMP_HEIGHT);
+/** A jump this soon after running off a ledge still counts as a ground jump. */
+export const COYOTE_S = 0.12;
+/** Slides start from a run at least this fast. */
+export const SLIDE_MIN_SPEED = 7.5;
+/** Speed added when a slide starts, at most once per SLIDE_BOOST_COOLDOWN_S. */
+export const SLIDE_BOOST = 3;
+export const SLIDE_BOOST_COOLDOWN_S = 2;
+export const SLIDE_FRICTION = 0.6; // per second
+export const SLIDE_END_SPEED = 5;
+export const WALLRUN_MIN_SPEED = 5;
+export const WALLRUN_SPEED = 11;
+export const WALLRUN_ACCEL = 8; // m/s²
+/** Gravity while wall-running, as a share of GRAVITY. */
+export const WALLRUN_GRAVITY = 0.15;
+export const WALLRUN_MAX_S = 1.75;
+/** How far from the capsule surface a wall still counts, m. */
+export const WALLRUN_REACH = 0.35;
+export const WALL_JUMP_OUT = 7;
+export const WALL_JUMP_UP = 7.5;
+/** After leaving a wall, no wall-run for this long. */
+export const WALL_REGRAB_S = 0.3;
+/** Upward speed when pulling up over a ledge. */
+export const MANTLE_VELOCITY = 7.5;
 
 // --- Round flow (docs/features/round-flow/design.md) ---
 export const PICK_S = 10;

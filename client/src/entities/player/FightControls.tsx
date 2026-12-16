@@ -6,12 +6,21 @@ import {
   BLASTER_MAGAZINE,
   BLASTER_RANGE,
   EYE_HEIGHT,
+  MoveMode,
   castSolid,
+  horizontalSpeed,
   muzzleOf,
   resolveShot,
   type ShotTarget,
 } from '@sabotown/shared';
-import { CAMERA_MIN_DISTANCE, CAMERA_OFFSET } from '../../config';
+import {
+  CAMERA_BASE_FOV,
+  CAMERA_MIN_DISTANCE,
+  CAMERA_OFFSET,
+  CAMERA_SLIDE_DROP,
+  CAMERA_SPEED_FOV,
+  CAMERA_WALLRUN_ROLL,
+} from '../../config';
 import { net, send } from '../../net/connection';
 import { createFireClock, shotsDue } from '../../systems/fireClock';
 import { input } from '../../systems/input';
@@ -34,11 +43,18 @@ const _other = new THREE.Vector3();
 const _euler = new THREE.Euler(0, 0, 0, 'YXZ');
 const targets: ShotTarget[] = [];
 
+/** Smoothed camera feel: roll on wall-runs, eye drop on slides, FOV kick with speed. */
+const feel = { roll: 0, drop: 0, fov: CAMERA_BASE_FOV };
+/** Frame-rate independent approach of `current` to `target` at `rate` per second. */
+const approach = (current: number, target: number, rate: number, dt: number) =>
+  target + (current - target) * Math.exp(-rate * dt);
+
 export function FightControls() {
   const camera = useThree((s) => s.camera);
   const fire = useMemo(() => createFireClock(), []);
 
-  useFrame(() => {
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.1);
     const game = useGame.getState();
     const me = net.myPlayer;
     if (!me || !renderedPosition(game.myId, _pos)) return;
@@ -50,10 +66,25 @@ export function FightControls() {
     // Outside fights, or while dead, the build camera (scene/CameraRig) owns the camera.
     if (game.phase !== 'fight' || !me.alive) return;
 
+    // Movement feel (docs/features/movement/design.md): tilt away from a wall you run on,
+    // duck on slides, widen the view as you speed up.
+    const rightX = Math.cos(input.yaw);
+    const rightZ = -Math.sin(input.yaw);
+    const wallSide = me.mode === MoveMode.WALLRUN ? me.wallNx * rightX + me.wallNz * rightZ : 0;
+    feel.roll = approach(feel.roll, -wallSide * CAMERA_WALLRUN_ROLL, 10, dt);
+    feel.drop = approach(feel.drop, me.mode === MoveMode.SLIDE ? CAMERA_SLIDE_DROP : 0, 14, dt);
+    const speedT = Math.min(1, Math.max(0, (horizontalSpeed(me) - 7) / 9));
+    feel.fov = approach(feel.fov, CAMERA_BASE_FOV + speedT * CAMERA_SPEED_FOV, 6, dt);
+    const cam = camera as THREE.PerspectiveCamera;
+    if (Math.abs(cam.fov - feel.fov) > 0.01) {
+      cam.fov = feel.fov;
+      cam.updateProjectionMatrix();
+    }
+
     // Third-person camera over the right shoulder, pulled in when a wall is in the way.
     _eye.copy(_pos);
-    _eye.y += EYE_HEIGHT;
-    _euler.set(input.pitch, input.yaw, 0);
+    _eye.y += EYE_HEIGHT - feel.drop;
+    _euler.set(input.pitch, input.yaw, feel.roll);
     camera.quaternion.setFromEuler(_euler);
     _camDir.set(CAMERA_OFFSET[0], CAMERA_OFFSET[1], CAMERA_OFFSET[2]).applyQuaternion(camera.quaternion);
     const maxDistance = _camDir.length();

@@ -7,6 +7,8 @@ export interface NetPlayer extends MoveState {
   yaw: number;
   name: string;
   slot: number;
+  character: string;
+  hat: string;
   hp: number;
   alive: boolean;
   ammo: number;

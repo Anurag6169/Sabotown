@@ -42,6 +42,14 @@ export const cleanName = (raw: unknown): string => {
 /** Lag compensation needs a recent input stamp (inputs are sent every step). */
 const FRESH_INPUT_S = 0.25;
 
+/**
+ * Rapier's init() only skips work once an earlier call has finished: two rooms created at the
+ * same moment on a fresh server would both load the WASM, and the second load corrupts every
+ * object the first room made. One shared promise for the whole process.
+ */
+let rapierReady: Promise<void> | null = null;
+const initRapier = () => (rapierReady ??= RAPIER.init());
+
 const num = (v: unknown): number => (typeof v === 'number' ? v : Number.NaN);
 
 /** Dev-only messages (test hook) are accepted only when the server runs with SABOTOWN_DEV=1. */
@@ -61,7 +69,7 @@ export class ArenaRoom extends Room<{ state: ArenaState; input: MoveInput }> {
 
   async onCreate(): Promise<void> {
     this.roomId = await uniqueCode();
-    await RAPIER.init();
+    await initRapier();
     this.sim = createSimWorld(RAPIER);
     this.state = new ArenaState();
     this.patchRate = 1000 / PATCH_RATE;
@@ -109,6 +117,10 @@ export class ArenaRoom extends Room<{ state: ArenaState; input: MoveInput }> {
       }),
     );
     this.onMessage('reload', (client) => this.match.reload(client.sessionId));
+    this.onMessage('customize', (client, msg: { character?: unknown; hat?: unknown }) => {
+      const why = this.match.customize(client.sessionId, msg?.character, msg?.hat);
+      if (why) client.send('error', { text: why });
+    });
 
     this.onMessage('dev', (client, msg: { op?: string; [k: string]: unknown }) => {
       if (!isDev()) return;

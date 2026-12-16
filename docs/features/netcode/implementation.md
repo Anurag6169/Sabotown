@@ -5,14 +5,15 @@
 ## Approach
 Colyseus 0.18 on both ends. The server room declares a flat `MoveInput` schema (`defineInput`) and a 60 Hz `setFixedTimestep` that drains each client's input queue into `stepMove`, then runs traps, life and phase timers. The client uses Colyseus `Predict`: a `reconciler` for the local player whose step is the same `stepMove`, and `lerp` attachments for everyone else. Lag compensation is Colyseus `allowRewindState` on players' `x, y, z`.
 
-`stepMove` (`shared/src/sim.ts`) runs on `@dimforge/rapier3d-compat` 0.21 on both sides, in a world built from the same data (arena, cover, trap colliders). One capsule collider, the *mover*, is placed at a player's position, moved by Rapier's character controller and read back, so every player's step is the same pure function of (state, input). Outputs are rounded to float32, the wire precision, so the server keeps simulating from exactly what clients receive and replays match bit for bit. Hitscan against players is exact ray-vs-capsule math on rewound positions; only arena and trap colliders are in the Rapier world.
+`stepMove` (`shared/src/movement.ts`, see [movement](../movement/implementation.md)) runs on `@dimforge/rapier3d-compat` 0.21 on both sides, in a world built from the same data (arena, cover, trap colliders). One capsule collider, the *mover*, is placed at a player's position, moved by Rapier's character controller and read back, so every player's step is the same pure function of (state, input). Outputs are rounded to float32, the wire precision, so the server keeps simulating from exactly what clients receive and replays match bit for bit. Hitscan against players is exact ray-vs-capsule math on rewound positions; only arena and trap colliders are in the Rapier world.
 
 Rejected: client-authoritative movement (cheap, but knockback is the game and the server must own it); Colyseus `SimReconciler` over a whole Rapier world (more than a per-player step needs).
 
 ## Code map
 | File / module | Role in this feature |
 |---|---|
-| `shared/src/sim.ts` | `createSimWorld`, `syncTraps`, `stepMove`, `castSolid`, `rayCapsule`, `resolveShot`, `muzzleOf` |
+| `shared/src/sim.ts` | `createSimWorld`, `syncTraps`, `castSolid`, `castSolidHit`, `rayCapsule`, `resolveShot`, `muzzleOf` |
+| `shared/src/movement.ts` | `stepMove`, `MoveState`, `MOVE_STATE_FIELDS` (the reconciler's fields) |
 | `server/src/schema.ts` | `ArenaState`, `Player`, `CrateSlot`, `Item`, `MoveInput` (Schema 5 `schema()` / `t.*`) |
 | `server/src/ArenaRoom.ts` | inputs, fixed step, rewind, messages (`start`, `grab`, `place`, `shoot`, `reload`, `dev`), broadcasts (`feed`, `shot`, `error`) |
 | `server/src/match.ts` | all match rules, no sockets (unit-tested) |

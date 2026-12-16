@@ -1,5 +1,14 @@
 import { create } from 'zustand';
-import { BLASTER_MAGAZINE, PLAYER_COLORS, PLAYER_HP, type ItemId, type Phase, type PlacedItem } from '@sabotown/shared';
+import {
+  BLASTER_MAGAZINE,
+  PLAYER_COLORS,
+  PLAYER_HP,
+  type CharacterId,
+  type HatId,
+  type ItemId,
+  type Phase,
+  type PlacedItem,
+} from '@sabotown/shared';
 import { now } from '../systems/time';
 
 // React state for things that change rarely: connection, phase, crate, placed items, scores,
@@ -31,6 +40,8 @@ export interface RosterEntry {
   name: string;
   slot: number;
   color: string;
+  character: CharacterId;
+  hat: HatId;
   score: number;
   roundPoints: number;
   holding: ItemId | null;

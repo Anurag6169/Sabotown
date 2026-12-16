@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import type { SabotownTestState } from '../client/src/debug/testHook';
 
 // Browser tests for online play (M2): two browser contexts are two friends in one room.
@@ -10,8 +10,15 @@ const waitFor = (page: Page, check: string, arg?: unknown, timeout = 8000) =>
   page.waitForFunction(new Function('arg', `const s = window.__sabotown.getState(); return ${check};`) as never, arg, { timeout });
 const phaseIs = (page: Page, phase: string, timeout = 8000) => waitFor(page, 's.phase === arg', phase, timeout);
 
+/** Every page a test opened; closed after it so idle game pages don't eat later tests' frames. */
+const openContexts: BrowserContext[] = [];
+test.afterEach(async () => {
+  await Promise.all(openContexts.splice(0).map((c) => c.close()));
+});
+
 async function openGame(browser: Browser, errors: string[]) {
   const context = await browser.newContext();
+  openContexts.push(context);
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => {
@@ -200,5 +207,39 @@ test('if the friend leaves mid-match, the host is sent back to the lobby', async
   await phaseIs(host, 'lobby');
   await waitFor(host, 's.roster.length === 1');
   await expect(host.getByRole('button', { name: /Waiting for 1 more/ })).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
+test('a look picked in the lobby is what the friend sees', async ({ browser }) => {
+  const errors: string[] = [];
+  const { host, guest } = await makeRoom(browser, errors);
+  const guestId = (await getState(guest)).myId;
+  await guest.getByRole('group', { name: 'Character' }).getByRole('button', { name: 'Zib' }).click();
+  await guest.getByRole('group', { name: 'Hat' }).getByRole('button', { name: 'Crown' }).click();
+  await waitFor(host, "s.roster.find((r) => r.id === arg)?.character === 'zib'", guestId);
+  await waitFor(host, "s.roster.find((r) => r.id === arg)?.hat === 'crown'", guestId);
+  await expect(guest.getByRole('button', { name: 'Zib' })).toHaveClass(/chosen/);
+  // Remembered for next time.
+  expect(await guest.evaluate(() => localStorage.getItem('sabotown.look'))).toContain('zib');
+  expect(errors).toEqual([]);
+});
+
+test('sprinting then pressing C slides, on the server too', async ({ browser }) => {
+  const errors: string[] = [];
+  const { host, guest } = await makeRoom(browser, errors);
+  await startFight(host, guest);
+  await teleport(host, 10, 2);
+  await waitFor(host, 'Math.abs(s.player.z - 2) < 0.2 && s.player.grounded');
+  await lockMouse(host);
+  await host.evaluate(() => window.__sabotown!.aimAt(10, 1.5, -14)); // face -Z down an open lane
+  const hostId = (await getState(host)).myId;
+  await host.keyboard.down('KeyW');
+  await host.waitForTimeout(1500);
+  await host.keyboard.down('KeyC');
+  await expect
+    .poll(async () => (await getState(host)).players.find((p) => p.id === hostId)?.mode, { timeout: 5000, intervals: [50] })
+    .toBe(2);
+  await host.keyboard.up('KeyC');
+  await host.keyboard.up('KeyW');
   expect(errors).toEqual([]);
 });

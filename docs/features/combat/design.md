@@ -2,7 +2,7 @@
 
 **Status:** in progress · **Updated:** 2026-12-17 · [GDD](../../GDD.md) · [Implementation](implementation.md) · [Testing](testing.md)
 
-Moving and shooting during the fight phase. Kills are slow enough that a fight is a chase, and every hit shoves you, so players are always one hit from being knocked into a trap. Serves *Chaos over fairness* and *Short rounds, fast comebacks*.
+Shooting during the fight phase ([movement](../movement/design.md) has its own note). Kills are slow enough that a fight is a chase, and every hit shoves you, so players are always one hit from being knocked into a trap. Serves *Chaos over fairness* and *Short rounds, fast comebacks*.
 
 ## Rules
 1. Each player has **100 HP** and no regeneration. Health resets on respawn.
@@ -24,8 +24,6 @@ Moving and shooting during the fight phase. Kills are slow enough that a fight i
 | Range | 100, no falloff | m | — |
 | Hit knockback | 3 [ASSUMPTION] | m/s | getting juggled to death |
 | Knockback decay | 4 [ASSUMPTION] | per s (exponential) | do pushes feel like shoves or slides? |
-| Walk speed | 6 [ASSUMPTION] | m/s | can you dodge a blade? |
-| Jump height | 1.2 | m | can you jump onto a wall (2 m)? should be no |
 | Respawn delay | 3 | s | — |
 | Spawn protection | 1.5 | s | spawn camping |
 | Kill credit window | 5 | s | — |

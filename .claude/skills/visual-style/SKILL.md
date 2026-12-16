@@ -5,10 +5,18 @@ description: Sabotown's art direction and post-processing rules (@react-three/po
 
 # Visual style for Sabotown
 
-## Look
-- Goofy low-poly "slop game": chunky shapes, saturated flat colors, readable silhouettes.
-- Assets: Kenney and Quaternius packs, Mixamo animations. Keep models < 5k triangles (players < 10k).
-- Materials: `MeshStandardMaterial` with flat colors or small texture atlases. Use `flatShading` if it fits.
+## Look: "toybox" (D-010, docs/features/characters/design.md)
+- Chunky toy figures built from primitives in code (balls, boxes, cylinders, cones),
+  saturated flat colors, slightly rough plastic (`roughness ≈ 0.55`), big googly eyes.
+  Silly and original: never copy a known game's characters or look.
+- Characters live in `client/src/entities/player/models.tsx` and place a shared `Rig`
+  (legs, arms, head, spin); `Avatars.tsx` poses them procedurally. A new character must fit
+  the 1.8 m capsule (feet at y = -0.9, facing -Z), wear one piece in the player color, and
+  leave the gun to `Avatars` (it sits at `MUZZLE_OFFSET`).
+- Exaggerated poses beat smooth animation: lean, squash on landing, flail in the air.
+- Model files (Kenney/Quaternius packs, Mixamo animations) only if the user picks a
+  different style later. Keep models < 5k triangles (players < 10k).
+- Materials: `MeshStandardMaterial` with flat colors. Use `flatShading` if it fits.
 - Readability beats beauty: a player must be able to see every trap at a glance.
   - Traps get a bright danger color (orange/red) or a visible outline.
   - Each player has a strong team/player color on body or hat.

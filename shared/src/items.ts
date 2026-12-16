@@ -37,7 +37,7 @@ export const LANDMINE = {
   damageEdge: 30,
   knockback: 12,
   /** Upward speed added by the blast, m/s. */
-  lift: 6,
+  lift: 8,
   /** Delay before a mine caught in another blast goes off, s. */
   chainDelayS: 0.15,
 } as const;
@@ -57,7 +57,7 @@ export const SPINNING_BLADE = {
 } as const;
 
 export const BOUNCE_PAD = {
-  launchSpeed: 15,
+  launchSpeed: 20,
   /** Pad top above the floor, m. */
   height: 0.2,
   /** Per-player re-trigger cooldown, s. */

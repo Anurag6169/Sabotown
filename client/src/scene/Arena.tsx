@@ -1,9 +1,21 @@
 import { Grid } from '@react-three/drei';
-import { ARENA_SIZE, COVER, PLACEMENT_GRID, SPAWN_NO_PLACE_RADIUS, SPAWN_POINTS } from '@sabotown/shared';
+import { ARENA_SIZE, COVER, type CoverBox, PLACEMENT_GRID, SPAWN_NO_PLACE_RADIUS, SPAWN_POINTS } from '@sabotown/shared';
 
 // Greybox arena for M1: a plain 40 × 40 m slab with a fall-off edge and some low cover.
 // Pillar "Everyone builds the problem": no built-in hazards here.
 // Visuals only: the colliders are built from the same data in shared/src/sim.ts.
+
+/**
+ * Toybox colours by role, never trap orange/red (visual-style): teal walls are the ones you
+ * can wall-run, lilac towers can be climbed, low cover is warm sand.
+ */
+function coverColor(c: CoverBox): string {
+  const [w, h, d] = c.size;
+  if (h >= 4) return '#4fb3bf';
+  if (w >= 2.5 && d >= 2.5) return '#a58fd8';
+  if (h <= 1) return '#d9b382';
+  return '#8fa3c0';
+}
 
 export function Arena() {
   const half = ARENA_SIZE / 2;
@@ -46,7 +58,7 @@ export function Arena() {
       {COVER.map((c, i) => (
         <mesh key={i} castShadow receiveShadow position={[...c.pos]}>
           <boxGeometry args={[...c.size]} />
-          <meshStandardMaterial color="#8a9bb0" />
+          <meshStandardMaterial color={coverColor(c)} roughness={0.6} />
         </mesh>
       ))}
 

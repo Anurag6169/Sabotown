@@ -14,7 +14,7 @@ pnpm dev          # game server on :2567 and the client on http://localhost:5173
 Type a name and **Create room**; friends type the 4-letter code and **Join**. The host starts once 2–4 players are in.
 To play with friends on your network, run `pnpm dev:server` and `pnpm dev:client --host`, then share `http://<your-ip>:5173`.
 
-In a fight, click the game to lock the mouse. WASD move · Space jump · mouse aim · hold left click to shoot · R reload · Esc to release the mouse.
+In a fight, click the game to lock the mouse. WASD move (holding W sprints) · Space jump, again in the air to double jump · C or Shift slide · jump at a wall while running to wall-run, jump again to wall-jump · mouse aim · hold left click to shoot · R reload · Esc to release the mouse. Pick your character and hat in the lobby.
 
 ## Checks
 

@@ -1,9 +1,22 @@
 import { useEffect, useState } from 'react';
-import { BLASTER_MAGAZINE, ITEMS, MAX_PLAYERS, MIN_PLAYERS_TO_START, NAME_MAX_LENGTH, WIN_SCORE, type ItemId } from '@sabotown/shared';
+import {
+  BLASTER_MAGAZINE,
+  CHARACTERS,
+  HATS,
+  ITEMS,
+  MAX_PLAYERS,
+  MIN_PLAYERS_TO_START,
+  NAME_MAX_LENGTH,
+  WIN_SCORE,
+  isCharacterId,
+  isHatId,
+  type ItemId,
+} from '@sabotown/shared';
 import { KILL_FEED_LIFETIME_S } from '../config';
 import { createRoom, joinRoom, leaveRoom, send } from '../net/connection';
 import { colorOf, nameOf, useGame } from '../stores/game';
 import { now } from '../systems/time';
+import { CharacterPreview } from './CharacterPreview';
 
 // Plain HTML over the canvas (r3f-conventions: HUD is not inside <Canvas>).
 
@@ -125,7 +138,7 @@ function Connect() {
           {!ready && <p className="small">Loading…</p>}
           {conn === 'connecting' && <p className="small">Connecting…</p>}
           {error && <p className="error">{error}</p>}
-          <p className="small">WASD move · Space jump · mouse aim · hold left click shoot · R reload · Esc frees the mouse</p>
+          <p className="small">WASD move · Space jump (twice to double jump) · C slide · run along walls · mouse aim · hold left click shoot · R reload · Esc frees the mouse</p>
         </div>
       </div>
     </div>
@@ -142,33 +155,86 @@ function Lobby() {
   const enough = roster.length >= MIN_PLAYERS_TO_START;
   return (
     <div className="overlay interactive">
-      <div className="connect">
-        <h1>Sabotown</h1>
-        <p>
-          Room code <b className="room-code">{code}</b>
-        </p>
-        <p className="small">Friends join with this code ({roster.length}/{MAX_PLAYERS} players)</p>
-        <ul className="players">
-          {roster.map((r) => (
-            <li key={r.id}>
-              <span className="swatch" style={{ background: r.color }} />
-              {r.name}
-              {r.id === hostId && <em> host</em>}
-              {r.id === myId && <em> (you)</em>}
-            </li>
-          ))}
-        </ul>
-        {RULES}
-        {isHost ? (
-          <button className="primary" disabled={!enough} onClick={() => send('start')}>
-            {enough ? 'Start match' : `Waiting for ${MIN_PLAYERS_TO_START - roster.length} more…`}
+      <div className="lobby">
+        <div className="connect">
+          <h1>Sabotown</h1>
+          <p>
+            Room code <b className="room-code">{code}</b>
+          </p>
+          <p className="small">Friends join with this code ({roster.length}/{MAX_PLAYERS} players)</p>
+          <ul className="players">
+            {roster.map((r) => (
+              <li key={r.id}>
+                <span className="swatch" style={{ background: r.color }} />
+                {r.name}
+                <em> {CHARACTERS.find((c) => c.id === r.character)?.name}</em>
+                {r.id === hostId && <em> · host</em>}
+                {r.id === myId && <em> (you)</em>}
+              </li>
+            ))}
+          </ul>
+          {RULES}
+          <p className="small">WASD move · Space jump / double jump · C or Shift slide · run along walls · R reload</p>
+          {isHost ? (
+            <button className="primary" disabled={!enough} onClick={() => send('start')}>
+              {enough ? 'Start match' : `Waiting for ${MIN_PLAYERS_TO_START - roster.length} more…`}
+            </button>
+          ) : (
+            <p>Waiting for the host to start…</p>
+          )}
+          <p>
+            <button onClick={() => void leaveRoom()}>Leave room</button>
+          </p>
+        </div>
+        <DressingRoom />
+      </div>
+    </div>
+  );
+}
+
+const LOOK_KEY = 'sabotown.look';
+
+/** The saved character and hat from last time, sent once on joining a room. */
+function savedLook(): { character?: string; hat?: string } {
+  try {
+    const v = JSON.parse(localStorage.getItem(LOOK_KEY) ?? '{}') as { character?: unknown; hat?: unknown };
+    return { character: isCharacterId(v.character) ? v.character : undefined, hat: isHatId(v.hat) ? v.hat : undefined };
+  } catch {
+    return {};
+  }
+}
+
+/** Pick a character and a hat; the server stores them, every player sees them. */
+function DressingRoom() {
+  const me = useGame((s) => s.roster.find((r) => r.id === s.myId));
+  useEffect(() => {
+    const look = savedLook();
+    if (look.character || look.hat) send('customize', look);
+  }, []);
+  if (!me) return null;
+  const choose = (look: { character?: string; hat?: string }) => {
+    send('customize', look);
+    localStorage.setItem(LOOK_KEY, JSON.stringify({ character: me.character, hat: me.hat, ...look }));
+  };
+  const info = CHARACTERS.find((c) => c.id === me.character);
+  return (
+    <div className="dressing">
+      <CharacterPreview character={me.character} hat={me.hat} accent={me.color} />
+      <p className="char-name">{info?.name}</p>
+      <p className="small blurb">{info?.blurb}</p>
+      <div className="choices" role="group" aria-label="Character">
+        {CHARACTERS.map((c) => (
+          <button key={c.id} className={c.id === me.character ? 'chosen' : ''} onClick={() => choose({ character: c.id })}>
+            {c.name}
           </button>
-        ) : (
-          <p>Waiting for the host to start…</p>
-        )}
-        <p>
-          <button onClick={() => void leaveRoom()}>Leave room</button>
-        </p>
+        ))}
+      </div>
+      <div className="choices" role="group" aria-label="Hat">
+        {HATS.map((h) => (
+          <button key={h.id} className={h.id === me.hat ? 'chosen' : ''} onClick={() => choose({ hat: h.id })}>
+            {h.name}
+          </button>
+        ))}
       </div>
     </div>
   );

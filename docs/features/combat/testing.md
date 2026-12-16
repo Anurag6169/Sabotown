@@ -5,7 +5,7 @@
 ## Acceptance criteria
 - [x] Full-auto fires `fire rate × 10` shots (±1) in 10 s at 30, 60 and 144 FPS, and all shots due in a 1 s frame stall. *(`client/src/systems/fireClock.test.ts`)*
 - [x] The gun never fires more shots than the ammo left. *(`client/src/systems/fireClock.test.ts`)*
-- [x] Walking moves at walk speed and toward where the player faces; jumping works only on the ground. *(`shared/src/sim.test.ts` › stepMove)*
+- [x] Movement criteria moved to [movement testing](../movement/testing.md).
 - [x] In a browser, holding W walks the player toward the arena centre. *(`e2e/online.spec.ts` › W walks…; headless Edge, software WebGL)*
 - [ ] Space lifts the player more than 0.5 m in a browser. *(not proven since M2: the jump is unit-tested only)*
 - [x] A body shot deals 20 and pushes the target away from the shooter. *(`server/src/match.test.ts` › a shot that reaches a player)*

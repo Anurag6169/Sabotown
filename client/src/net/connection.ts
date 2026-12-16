@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Callbacks, Client, Predict, type InputHandle, type Reconciler, type Room } from '@colyseus/sdk';
-import { PHYSICS_STEP, createSimWorld, stepMove, syncTraps, type MoveCommand, type MoveState, type SimWorld } from '@sabotown/shared';
+import { MOVE_STATE_FIELDS, PHYSICS_STEP, createSimWorld, stepMove, syncTraps, type MoveCommand, type MoveState, type SimWorld } from '@sabotown/shared';
 import { initialMatch, useGame } from '../stores/game';
 import { spawnRemoteTracer } from '../entities/Tracers';
 import { mirrorState, resetMirror } from './mirror';
@@ -47,7 +47,6 @@ export function initSim(): Promise<void> {
   return simLoading;
 }
 
-const MOVE_FIELDS = ['x', 'y', 'z', 'vy', 'kx', 'kz', 'grounded', 'active'] as const;
 
 function attach(room: Room): void {
   net.room = room;
@@ -68,7 +67,7 @@ function attach(room: Room): void {
         const sim = net.sim;
         net.me = predict.reconciler(player as unknown as MoveState, {
           input: net.input!,
-          fields: MOVE_FIELDS,
+          fields: MOVE_STATE_FIELDS,
           smoothMs: 65,
           snap: SNAP_M,
           step: (ctx, s, cmd) => {
@@ -76,7 +75,7 @@ function attach(room: Room): void {
           },
         }) as Reconciler<MoveState, MoveCommand>;
       } else {
-        predict.attach(player, { mode: 'lerp', fields: ['x', 'y', 'z', 'yaw'], snap: SNAP_M });
+        predict.attach(player, { mode: 'lerp', fields: ['x', 'y', 'z', 'yaw', 'vx', 'vz'], snap: SNAP_M });
       }
     }),
     $.onRemove('players', (player, id) => {

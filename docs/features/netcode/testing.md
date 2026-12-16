@@ -4,7 +4,7 @@
 
 ## Acceptance criteria
 - [x] The same start state and inputs give bit-identical results (the condition for replay). *(`shared/src/sim.test.ts` › is deterministic)*
-- [x] The movement step lands on the floor, walks at walk speed, jumps only when grounded, is blocked by cover and by trap colliders once synced. *(`shared/src/sim.test.ts` › stepMove)*
+- [x] The movement step lands on the floor, is blocked by cover and by trap colliders once synced, and is deterministic. *(`shared/src/movement.test.ts` › ground movement, determinism and traps)*
 - [x] Inputs sent through the SDK move the player on the server. *(`server/src/room.test.ts` › inputs move the player)*
 - [x] Holding W moves the local player, and the server's position, the prediction and the other browser's copy agree within 0.3 m. *(`e2e/online.spec.ts` › W walks…; headless Edge, software WebGL)*
 - [x] A shot sent by one browser is resolved by the server and damages the other player. *(`e2e/online.spec.ts` › shots are decided by the server; `server/src/room.test.ts`)*

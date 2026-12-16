@@ -42,7 +42,7 @@ beforeEach(() => {
   m.addPlayer('b', 'Bob');
 });
 
-const idle = { f: 0, r: 0, yaw: 0, jump: false };
+const idle = { f: 0, r: 0, yaw: 0, jump: false, crouch: false };
 /** Runs whole ticks: everyone stands still. */
 function run(seconds: number) {
   const n = Math.round(seconds / PHYSICS_STEP);
@@ -73,6 +73,18 @@ describe('lobby', () => {
     expect(m.start('b')).toMatch(/host/);
     m.removePlayer('b');
     expect(m.start('a')).toMatch(/at least/);
+  });
+
+  it('players start as different characters and can change character and hat', () => {
+    expect(p('a').character).not.toBe(p('b').character);
+    expect(p('a').hat).toBe('none');
+    expect(m.customize('a', 'zib', 'crown')).toBeNull();
+    expect([p('a').character, p('a').hat]).toEqual(['zib', 'crown']);
+    expect(m.customize('a', undefined, 'party')).toBeNull();
+    expect([p('a').character, p('a').hat]).toEqual(['zib', 'party']);
+    expect(m.customize('a', 'mario', undefined)).toMatch(/Unknown/);
+    expect(m.customize('a', undefined, 42)).toMatch(/Unknown/);
+    expect(p('a').character).toBe('zib');
   });
 });
 

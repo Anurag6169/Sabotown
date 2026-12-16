@@ -1,22 +1,24 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { MUZZLE_OFFSET, PLAYER_RADIUS, CAPSULE_HALF_HEIGHT } from '@sabotown/shared';
+import { MUZZLE_OFFSET, MoveMode } from '@sabotown/shared';
 import { HIT_FLASH_S } from '../../config';
 import { net } from '../../net/connection';
 import { input } from '../../systems/input';
 import { now } from '../../systems/time';
 import { useGame, type RosterEntry } from '../../stores/game';
+import { CharacterModel, type Rig } from './models';
 
 // Every player's body, drawn from the server state: the local one from its reconciler
 // (predicted), the others from Predict's interpolation. Pure visuals; no physics here.
+// The pose is procedural (docs/features/characters/design.md): run cycle from speed, tuck in
+// the air, lean back on slides, tilt off the wall on wall-runs, squash on landing.
 
-const WHITE = new THREE.Color('#ffffff');
-const capsule = new THREE.CapsuleGeometry(PLAYER_RADIUS, CAPSULE_HALF_HEIGHT * 2, 6, 12);
-const visor = new THREE.BoxGeometry(0.45, 0.15, 0.12);
-const gun = new THREE.BoxGeometry(0.12, 0.12, 0.6);
-const darkMaterial = new THREE.MeshStandardMaterial({ color: '#1b1f2a' });
-const gunMaterial = new THREE.MeshStandardMaterial({ color: '#3b4252' });
+const gun = new THREE.BoxGeometry(0.12, 0.14, 0.6);
+const gunBarrel = new THREE.CylinderGeometry(0.035, 0.035, 0.2, 8).rotateX(Math.PI / 2);
+const gunMaterial = new THREE.MeshStandardMaterial({ color: '#3b4252', roughness: 0.5 });
+const barrelMaterial = new THREE.MeshStandardMaterial({ color: '#ffb347', roughness: 0.4 });
+const FLASH = new THREE.Color('#ffffff');
 
 /** Rendered capsule centre of a player this frame, or null if unknown. */
 export function renderedPosition(id: string, out: THREE.Vector3): THREE.Vector3 | null {
@@ -26,39 +28,158 @@ export function renderedPosition(id: string, out: THREE.Vector3): THREE.Vector3 
   return out.set(predict.value(p, 'x'), predict.value(p, 'y'), predict.value(p, 'z'));
 }
 
+const approach = (current: number, target: number, rate: number, dt: number) =>
+  target + (current - target) * Math.exp(-rate * dt);
+
+interface Anim {
+  stride: number;
+  lean: number;
+  roll: number;
+  drop: number;
+  tuck: number;
+  squash: number;
+  wasGrounded: boolean;
+  hits: number;
+  flashUntil: number;
+  flashing: boolean;
+}
+
 function Avatar({ entry }: { entry: RosterEntry }) {
   const group = useRef<THREE.Group>(null);
-  const material = useRef<THREE.MeshStandardMaterial>(null);
-  const seen = useRef({ hits: -1, flashUntil: 0 });
-  const base = useMemo(() => new THREE.Color(entry.color), [entry.color]);
+  const pose = useRef<THREE.Group>(null);
+  const gunRef = useRef<THREE.Group>(null);
+  const rig: Rig = {
+    legL: useRef<THREE.Group>(null),
+    legR: useRef<THREE.Group>(null),
+    armL: useRef<THREE.Group>(null),
+    armR: useRef<THREE.Group>(null),
+    head: useRef<THREE.Group>(null),
+    spin: useRef<THREE.Group>(null),
+  };
+  const anim = useRef<Anim>({
+    stride: 0,
+    lean: 0,
+    roll: 0,
+    drop: 0,
+    tuck: 0,
+    squash: 1,
+    wasGrounded: true,
+    hits: -1,
+    flashUntil: 0,
+    flashing: false,
+  });
+  const materials = useRef<THREE.MeshStandardMaterial[]>([]);
+  const bases = useMemo(() => new Map<THREE.MeshStandardMaterial, THREE.Color>(), []);
 
-  useFrame(() => {
+  // Collect the model's materials for the hit flash whenever the look changes.
+  useEffect(() => {
+    const list: THREE.MeshStandardMaterial[] = [];
+    bases.clear();
+    pose.current?.traverse((o) => {
+      const m = (o as THREE.Mesh).material;
+      // The gun's materials are shared by every avatar: leave them out.
+      if (m instanceof THREE.MeshStandardMaterial && m !== gunMaterial && m !== barrelMaterial) {
+        list.push(m);
+        bases.set(m, m.emissive.clone());
+      }
+    });
+    materials.current = list;
+  }, [entry.character, entry.hat, entry.color, bases]);
+
+  useFrame((_, delta) => {
     const g = group.current;
+    const body = pose.current;
     const p = net.players.get(entry.id);
-    if (!g) return;
-    if (!p || !p.alive || !renderedPosition(entry.id, g.position)) {
+    const predict = net.predict;
+    if (!g || !body) return;
+    if (!p || !p.alive || !predict || !renderedPosition(entry.id, g.position)) {
       g.visible = false;
       return;
     }
     g.visible = true;
+    const dt = Math.min(delta, 0.1);
+    const a = anim.current;
     const mine = entry.id === useGame.getState().myId;
-    g.rotation.y = mine ? input.yaw : (net.predict?.value(p, 'yaw') ?? p.yaw);
-    const s = seen.current;
-    if (s.hits !== p.hits) {
-      if (s.hits >= 0) s.flashUntil = now() + HIT_FLASH_S;
-      s.hits = p.hits;
+    const yaw = mine ? input.yaw : predict.value(p, 'yaw');
+    g.rotation.y = yaw;
+
+    const vx = predict.value(p, 'vx');
+    const vz = predict.value(p, 'vz');
+    const speed = Math.hypot(vx, vz);
+    const mode = p.mode;
+    const grounded = p.grounded;
+    // Speed along facing: positive running forward, negative backpedalling.
+    const forward = -(vx * Math.sin(yaw) + vz * Math.cos(yaw));
+
+    // Landing squash.
+    if (grounded && !a.wasGrounded) a.squash = 0.78;
+    a.wasGrounded = grounded;
+    a.squash = approach(a.squash, 1, 12, dt);
+
+    const sliding = mode === MoveMode.SLIDE;
+    const wallrun = mode === MoveMode.WALLRUN;
+    const air = mode === MoveMode.AIR;
+    const running = (grounded && !sliding) || wallrun;
+    a.stride += dt * (running ? Math.min(speed, 12) * 1.5 * (forward < -0.5 ? -1 : 1) : 0);
+    const swing = running ? Math.min(1, speed / 7) : 0;
+
+    // Wall-run: tilt the top away from the wall (feet on it).
+    let wallSide = 0;
+    if (wallrun) wallSide = p.wallNx * Math.cos(yaw) - p.wallNz * Math.sin(yaw);
+    a.roll = approach(a.roll, -wallSide * 0.55, 12, dt);
+    a.lean = approach(a.lean, sliding ? 0.95 : running ? Math.min(0.25, speed * 0.02) * Math.sign(forward || 1) * -1 : 0, 10, dt);
+    a.drop = approach(a.drop, sliding ? 0.38 : 0, 14, dt);
+    a.tuck = approach(a.tuck, air ? 1 : 0, 10, dt);
+
+    const bob = running ? Math.abs(Math.sin(a.stride)) * 0.06 * swing : 0;
+    body.position.y = bob - a.drop;
+    body.rotation.set(a.lean, 0, a.roll);
+    body.scale.set(1 + (1 - a.squash) * 0.6, a.squash, 1 + (1 - a.squash) * 0.6);
+
+    const s = Math.sin(a.stride);
+    const legSwing = s * 0.9 * swing;
+    if (rig.legL.current) rig.legL.current.rotation.x = legSwing - a.tuck * 0.9;
+    if (rig.legR.current) rig.legR.current.rotation.x = -legSwing + a.tuck * 0.4;
+    // Left arm swings (flails in the air); the right arm points the gun forward.
+    if (rig.armL.current) {
+      rig.armL.current.rotation.x = -legSwing * 0.8 - a.tuck * 2.2;
+      rig.armL.current.rotation.z = -a.tuck * 0.5 - (sliding ? 0.8 : 0);
     }
-    material.current?.color.copy(now() < s.flashUntil ? WHITE : base);
+    // The gun arm cancels the body's lean so it keeps pointing where the gun points.
+    if (rig.armR.current) rig.armR.current.rotation.x = -Math.PI / 2 + 0.15 - a.lean;
+    if (gunRef.current) {
+      gunRef.current.position.y = MUZZLE_OFFSET[1] - 0.08 + bob - a.drop * 0.8;
+      gunRef.current.rotation.z = a.roll * 0.5;
+    }
+    if (rig.head.current) rig.head.current.rotation.x = -a.lean * 0.5 + (running ? Math.sin(a.stride * 2) * 0.04 * swing : 0);
+    if (rig.spin.current) {
+      if (entry.hat === 'propeller') rig.spin.current.rotation.y += dt * (6 + speed * 2 + (air ? 25 : 0));
+      else rig.spin.current.rotation.z = Math.sin(now() * 7 + speed) * (0.1 + Math.min(0.3, speed * 0.03));
+    }
+
+    // Hit flash: everything glows white briefly.
+    if (a.hits !== p.hits) {
+      if (a.hits >= 0) a.flashUntil = now() + HIT_FLASH_S;
+      a.hits = p.hits;
+    }
+    const flashing = now() < a.flashUntil;
+    if (flashing !== a.flashing) {
+      a.flashing = flashing;
+      for (const m of materials.current) m.emissive.copy(flashing ? FLASH : (bases.get(m) ?? FLASH));
+    }
   });
 
   return (
     <group ref={group} visible={false} name={`player-${entry.name}`}>
-      <mesh geometry={capsule} castShadow>
-        <meshStandardMaterial ref={material} color={entry.color} />
-      </mesh>
-      {/* Visor shows which way the player faces (-Z). */}
-      <mesh geometry={visor} material={darkMaterial} position={[0, 0.5, -PLAYER_RADIUS + 0.02]} castShadow />
-      <mesh geometry={gun} material={gunMaterial} position={[MUZZLE_OFFSET[0], MUZZLE_OFFSET[1] - 0.05, -0.35]} castShadow />
+      <group ref={pose}>
+        <CharacterModel character={entry.character} hat={entry.hat} accent={entry.color} rig={rig} />
+      </group>
+      {/* The gun sits where shots start (MUZZLE_OFFSET), whatever the character, and stays
+          level while the body leans: it is outside the posed group. */}
+      <group ref={gunRef} position={[MUZZLE_OFFSET[0], MUZZLE_OFFSET[1] - 0.08, -0.3]}>
+        <mesh geometry={gun} material={gunMaterial} castShadow />
+        <mesh geometry={gunBarrel} material={barrelMaterial} position={[0, 0.02, -0.38]} />
+      </group>
     </group>
   );
 }

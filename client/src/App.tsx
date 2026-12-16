@@ -42,7 +42,7 @@ export function App() {
 
   return (
     <>
-      <Canvas shadows="percentage" dpr={[1, 1.5]} camera={{ fov: 75, near: 0.1, far: 300, position: [0, 25, 19] }}>
+      <Canvas shadows="percentage" dpr={[1, 1.5]} camera={{ fov: 70, near: 0.1, far: 300, position: [0, 25, 19] }}>
         <NetDriver />
         <InputBinder />
         <CameraRig />

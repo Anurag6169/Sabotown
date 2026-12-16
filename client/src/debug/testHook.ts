@@ -33,7 +33,19 @@ export interface SabotownTestState {
   /** The local player as drawn (predicted), plus HUD values. */
   player: { x: number; y: number; z: number; grounded: boolean; hp: number; alive: boolean; ammo: number; reloading: boolean };
   /** Every player's latest server state. */
-  players: { id: string; name: string; hp: number; alive: boolean; x: number; y: number; z: number }[];
+  players: {
+    id: string;
+    name: string;
+    hp: number;
+    alive: boolean;
+    x: number;
+    y: number;
+    z: number;
+    /** MoveMode: 0 ground, 1 air, 2 slide, 3 wall-run. */
+    mode: number;
+    character: string;
+    hat: string;
+  }[];
   feed: string[];
   drawCalls: number;
 }
@@ -66,7 +78,18 @@ export function installTestHook(): void {
     getState: () => {
       const g = useGame.getState();
       const players: SabotownTestState['players'] = [];
-      for (const [id, p] of net.players) players.push({ id, name: p.name, hp: p.hp, alive: p.alive, x: p.x, y: p.y, z: p.z });
+      for (const [id, p] of net.players) players.push({
+          id,
+          name: p.name,
+          hp: p.hp,
+          alive: p.alive,
+          x: p.x,
+          y: p.y,
+          z: p.z,
+          mode: p.mode,
+          character: p.character,
+          hat: p.hat,
+        });
       return {
         ready: g.ready,
         conn: g.conn,

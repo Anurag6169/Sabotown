@@ -92,3 +92,16 @@ button.primary:disabled { opacity: 0.5; cursor: default; }
 .players { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
 .players li { display: flex; align-items: center; gap: 6px; }
 .players em { font-style: normal; opacity: 0.7; font-size: 13px; }
+
+/* Lobby: room info on the left, the dressing room on the right. */
+.lobby { display: flex; gap: 40px; align-items: center; flex-wrap: wrap; justify-content: center; }
+.dressing { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 340px; }
+.preview { width: 240px; height: 280px; border-radius: 16px; background: radial-gradient(circle at 50% 40%, #4a6585, #1d2633); }
+.char-name { font-size: 24px !important; font-weight: 800; margin: 0 !important; }
+.blurb { margin-top: 0 !important; min-height: 2.4em; }
+.choices { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.choices button {
+  font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 999px; border: 2px solid #ffffff44;
+  background: #0006; color: #fff; cursor: pointer;
+}
+.choices button.chosen { background: #ffb347; color: #1b1f2a; border-color: #ffb347; font-weight: 700; }

@@ -6,7 +6,7 @@ How 2–4 browsers share one match. The server runs the whole game, movement inc
 
 ## Rules
 1. The server is the authority for everything: phases, picks, placement, movement, traps, hits, damage and points. Clients send requests; the server checks each one.
-2. The server simulates at a fixed **60 Hz** step. Each client sends **one input per step**: forward/back, left/right, facing, jump.
+2. The server simulates at a fixed **60 Hz** step. Each client sends **one input per step**: forward/back, left/right, facing, jump, crouch.
 3. Movement is one shared step function. The server applies it to every player's inputs; the client applies the same function to its own inputs at once (prediction). When the server's answer differs, the client rewinds to it, replays the inputs the server hasn't seen yet, and smooths the difference out.
 4. Other players are drawn **80 ms** in the past, interpolated between server snapshots. Jumps of more than **3 m** (spawns, respawns) snap instead of sliding.
 5. Players don't block each other; they walk through each other and collide only with the arena and traps.

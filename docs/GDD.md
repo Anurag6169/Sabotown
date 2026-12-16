@@ -1,6 +1,6 @@
 # Sabotown — Game Design Document
 
-**Version:** 0.4 · **Updated:** 2026-12-17 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log) · [Architecture](ARCHITECTURE.md)
+**Version:** 0.5 · **Updated:** 2026-12-17 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log) · [Architecture](ARCHITECTURE.md)
 
 ## Summary
 A browser 3D party shooter for 2–4 friends. Every round each player grabs an item from a crate, places it in the arena, then everyone fights in the arena they just booby-trapped. Traps stay for the whole match, so the arena gets more ridiculous every round. First to 15 points wins; most points come from kills, and the best ones come from your own trap.
@@ -25,7 +25,7 @@ A browser 3D party shooter for 2–4 friends. Every round each player grabs an i
 ```
 pick an item → place it → fight through everyone's traps → score → arena is nastier → next round
 ```
-- **Seconds:** shoot, dodge, get launched ([combat](features/combat/design.md)); trigger and avoid [traps](features/traps/design.md).
+- **Seconds:** sprint, slide and wall-run ([movement](features/movement/design.md)); shoot, dodge, get launched ([combat](features/combat/design.md)); trigger and avoid [traps](features/traps/design.md).
 - **Minutes:** one round = pick → place → fight → score ([round flow](features/round-flow/design.md)).
 - **Session:** first to 15 points; the arena layout is the match's story.
 
@@ -36,13 +36,16 @@ pick an item → place it → fight through everyone's traps → score → arena
 | Round flow | in progress | MVP | Pick 10 s → place 20 s → fight 60 s → score 5 s; first to 15 points | [design](features/round-flow/design.md) |
 | Traps | in progress | MVP | 5 hazards + 2 utilities, grid placement, persist all match, hurt everyone | [design](features/traps/design.md) |
 | Combat | in progress | MVP | 100 HP, one hitscan blaster, big knockback, 3 s respawn | [design](features/combat/design.md) |
-| Arena | idea | MVP | One ~40 × 40 m plain arena with 4 spawn zones, low cover and a fall-off edge | — |
+| Movement | in progress | MVP | Titanfall-style: auto-sprint, slide, slide-hop, double jump, wall-run, wall-jump, mantle | [design](features/movement/design.md) |
+| Arena | idea | MVP | One ~40 × 40 m plain arena with 4 spawn zones, low cover, 4 m wall-run walls, two towers and a fall-off edge | — |
 | Lobby | in progress | MVP | Create a room, share a 4-letter code, friends join, host starts | [design](features/lobby/design.md) |
 | Netcode | in progress | MVP | Server runs everything incl. movement; clients send inputs, predict their own moves, draw others 80 ms back | [design](features/netcode/design.md) |
 | HUD | idea | MVP | Health, ammo, phase timer, scoreboard, kill feed | — |
 | Audio | idea | MVP | Silly SFX for shots, hits, explosions and deaths | — |
 | Ragdolls | idea | later | Physics ragdoll on death | — |
-| Cosmetics | idea | later | Hats and colours chosen in the lobby | — |
+| Characters | in progress | MVP | 6 silly toybox characters + 6 hats picked in the lobby; looks only, same hitbox | [design](features/characters/design.md) |
+| Wacky weapons | idea | later | Chicken gun that shoots eggs, ray guns, futuristic and plain weird guns | — |
+| Game modes | idea | later | More modes beyond arena brawl | — |
 | More content | idea | later | More arenas, weapons and traps | — |
 
 ## Milestones
@@ -62,9 +65,11 @@ pick an item → place it → fight through everyone's traps → score → arena
 | D-006 | 2026-12-17 | The server moves every player (Rapier on the server); clients predict their own movement and reconcile, using Colyseus 0.18's input queue, `Predict` reconciler and rewind | clients move themselves and report positions; server moves only on suspicion | user's choice; knockback and traps are the game, so the server must own positions; Colyseus 0.18 ships prediction and rewind | [netcode](features/netcode/design.md) |
 | D-007 | 2026-12-17 | Online rooms are humans only; the M1 dummies are removed | keep dummies to fill empty slots | user's choice; 2 players are enough to test, and bots would need their own AI work | [lobby](features/lobby/design.md) |
 | D-008 | 2026-12-17 | Movement is one shared step on `rapier3d-compat` 0.21 that moves a single "mover" capsule per call; players don't collide with each other | a full shared Rapier world with every player body; player-player blocking | each player's step is then a pure function of (state, input), which replay needs; walking through friends costs little in a chaos game | [netcode](features/netcode/implementation.md) |
+| D-009 | 2026-12-17 | Titanfall 2-style movement (slides, wall-runs, double jump) with gravity 20, in the shared server-authoritative step | keep walk-and-jump; client-side movement for responsiveness | user's request; movement skill makes fights fun before new weapons; keeping it in the shared step keeps prediction and server authority (D-006) | [movement](features/movement/design.md) |
+| D-010 | 2026-12-17 | Art style "toybox": characters and hats built from primitives in code, saturated flat colours, one player-colour piece each | Kenney/Quaternius model packs; custom Blender models | no asset pipeline needed yet, every look is easy to tweak, and it stays original; can be swapped for models once the user picks a style | [characters](features/characters/design.md) |
 
 ## Open questions
-- **Assumptions to confirm:** third-person fight camera; overhead placing camera; traps hurt their owner; every number marked `[ASSUMPTION]` in the feature notes.
+- **Assumptions to confirm:** third-person fight camera; overhead placing camera; traps hurt their owner; the toybox art style (D-010); every number marked `[ASSUMPTION]` in the feature notes.
 - **Risks:**
   - *Is fighting in a full arena fun, or just random?* Find out in M1 with 5+ rounds of traps.
   - *Arena clutter* by round 10 (40 items). Watch frame rate and readability in M1; the bomb and item cap are the levers.
@@ -72,6 +77,7 @@ pick an item → place it → fight through everyone's traps → score → arena
   - *Bundle size:* Rapier 0.21's compat build inlines its WASM; the client bundle is 5.9 MB (2.1 MB gzipped).
 
 ## Change log
+**0.5 (2026-12-17):** [movement](features/movement/design.md) and [characters](features/characters/design.md) in progress; wall-run walls and towers added to the arena; bounce pad and mine lift raised for gravity 20; weapons and game modes listed as ideas; D-009, D-010 logged.
 **0.1 (2026-12-17):** first draft; round flow, traps and combat designed.
 **0.4 (2026-12-17):** M2 multiplayer in progress: [lobby](features/lobby/design.md) and [netcode](features/netcode/design.md) built on Colyseus 0.18; rules moved to the server; D-006, D-007, D-008 logged.
 **0.3 (2026-12-17):** [round flow](features/round-flow/implementation.md) and the first three [traps](features/traps/implementation.md) in progress; D-004, D-005 logged.

@@ -38,7 +38,9 @@ main.tsx → App ─┬─ <Canvas> ─ NetDriver, CameraRig, FightControls, Are
 |---|---|---|
 | `shared/src/constants.ts` | every gameplay and netcode number, named after its design note | all |
 | `shared/src/items.ts` | item list and per-trap numbers | [traps](features/traps/design.md) |
-| `shared/src/sim.ts` | movement world, `stepMove`, trap colliders, rays, `resolveShot` | [netcode](features/netcode/implementation.md), combat, traps |
+| `shared/src/sim.ts` | movement world, trap colliders, rays, `resolveShot` | [netcode](features/netcode/implementation.md), combat, traps |
+| `shared/src/movement.ts` | `stepMove` (Titanfall-style movement), `MoveState` | [movement](features/movement/implementation.md), [netcode](features/netcode/implementation.md) |
+| `shared/src/characters.ts` | character and hat ids | [characters](features/characters/implementation.md) |
 | `shared/src/placement.ts` | placement rules, crate roll | traps, round flow |
 | `shared/src/trapLogic.ts` | trap hit tests on capsule positions, blade angle | traps |
 | `shared/src/scoring.ts` | death points, survival, match end | round flow, combat |
@@ -47,7 +49,7 @@ main.tsx → App ─┬─ <Canvas> ─ NetDriver, CameraRig, FightControls, Are
 | `server/src/match.ts` | all match rules (no sockets; unit-tested) | round flow, traps, combat, lobby |
 | `server/src/schema.ts` | synced state and the input schema | netcode |
 | `client/src/net/` | connection, prediction, input driver, state mirror | netcode, lobby |
-| `client/src/entities/player/` | avatars, fight camera, firing | combat |
+| `client/src/entities/player/` | character models and animation, fight camera, firing | combat, [movement](features/movement/implementation.md), [characters](features/characters/implementation.md) |
 | `client/src/systems/input.ts` | keyboard, mouse, pointer lock → mutable `input` | combat |
 | `client/src/systems/fightClock.ts` | local fight clock (blade drawing), face centre on spawn | traps, combat |
 | `client/src/stores/game.ts` | zustand store: mirrored match state and HUD values | all |
@@ -57,6 +59,7 @@ main.tsx → App ─┬─ <Canvas> ─ NetDriver, CameraRig, FightControls, Are
 - **Config and tuning:** gameplay numbers live in `shared/src/constants.ts` and `items.ts`, each named after a row in a design note; change the note first. Client-only feel values (camera offset, mouse sensitivity) live in `client/src/config.ts`.
 - **The server decides:** the client never changes game state itself; it sends a message and waits for the state. Anything the server and client both compute (movement, placement validity, blade angle) lives in `shared/`.
 - **Determinism:** `stepMove` reads only its state and input, and rounds its outputs to float32. Keep Rapier at the same version on both sides; don't let the step read wall-clock time or randomness.
+- **Rapier init:** call `RAPIER.init()` once per process or page through one shared promise (`initRapier` on the server, `initSim` on the client). Its own guard only works after a call has finished, and a second concurrent load corrupts every Rapier object made by the first.
 - **Hand-kept mirrors:** `client/src/net/types.ts` mirrors `server/src/schema.ts` (the client decodes by reflection). Change both together.
 - **Never trust the wire:** every message handler checks types and finiteness; inputs are clamped by `defineInput`'s `sanitize`.
 - **Rapier WASM:** initialise once per page (`initSim` shares the promise); a second `RAPIER.init()` corrupts existing objects.

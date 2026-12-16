@@ -1,22 +1,12 @@
 import type * as RapierNS from '@dimforge/rapier3d-compat';
 import { COVER } from './arena';
-import {
-  ARENA_SIZE,
-  EYE_HEIGHT,
-  GRAVITY,
-  HEAD_ZONE,
-  JUMP_VELOCITY,
-  KNOCKBACK_DECAY,
-  MUZZLE_OFFSET,
-  PLAYER_HEIGHT,
-  PLAYER_RADIUS,
-  WALK_SPEED,
-} from './constants';
+import { ARENA_SIZE, EYE_HEIGHT, GRAVITY, HEAD_ZONE, MUZZLE_OFFSET, PLAYER_HEIGHT, PLAYER_RADIUS } from './constants';
 import { BOUNCE_PAD, SPINNING_BLADE } from './items';
 import { CollisionGroup } from './physics';
 import { footprint, type PlacedItem } from './placement';
 
-// The movement simulation shared by server and client (docs/features/netcode/design.md).
+// The physics world shared by server and client (docs/features/netcode/design.md).
+// The movement step that runs in it is in movement.ts.
 // The server runs it for every player and is the authority; the client runs the same step to
 // predict its own player and to replay unacknowledged inputs after a correction. Both sides
 // must build identical worlds (arena + cover + trap colliders) for prediction to match.
@@ -28,32 +18,6 @@ export type Rapier = typeof RapierNS.default;
 type World = RapierNS.World;
 type Collider = RapierNS.Collider;
 type Ray = RapierNS.Ray;
-
-/** Everything one player's movement step reads and writes. Mirrors the server's Player schema. */
-export interface MoveState {
-  x: number;
-  y: number;
-  z: number;
-  /** Vertical velocity, m/s. */
-  vy: number;
-  /** Horizontal knockback velocity, m/s; decays over time. */
-  kx: number;
-  kz: number;
-  grounded: boolean;
-  /** False while dead or outside fights: the step does nothing. Set by the server. */
-  active: boolean;
-}
-
-/** One input, sent by the client every step. Mirrors the server's MoveInput schema. */
-export interface MoveCommand {
-  /** Forward (+1) / back (-1). */
-  f: number;
-  /** Right (+1) / left (-1). */
-  r: number;
-  /** Facing, radians; forward is -Z at yaw 0. */
-  yaw: number;
-  jump: boolean;
-}
 
 export interface SimWorld {
   rapier: Rapier;
@@ -75,7 +39,7 @@ const ARENA_GROUPS = interactionGroups([CollisionGroup.ARENA], ALL);
 const TRAP_GROUPS = interactionGroups([CollisionGroup.TRAP], ALL);
 const PLAYER_GROUPS = interactionGroups([CollisionGroup.PLAYER], ALL);
 /** Players walk into arena and traps, never into each other. */
-const MOVE_FILTER = interactionGroups([CollisionGroup.PLAYER], [CollisionGroup.ARENA, CollisionGroup.TRAP]);
+export const MOVE_FILTER = interactionGroups([CollisionGroup.PLAYER], [CollisionGroup.ARENA, CollisionGroup.TRAP]);
 /** Shots, the camera and aim rays stop at arena and traps. */
 export const SOLID_FILTER = interactionGroups([CollisionGroup.PROJECTILE], [CollisionGroup.ARENA, CollisionGroup.TRAP]);
 
@@ -152,50 +116,6 @@ export function syncTraps(sim: SimWorld, items: readonly PlacedItem[]): void {
   if (changed) refreshQueries(sim);
 }
 
-const f32 = Math.fround;
-const _delta = { x: 0, y: 0, z: 0 };
-
-/**
- * One fixed step of one player: walk toward the command, add knockback and gravity, and let
- * the controller slide the capsule along what it hits. Pure apart from `state`: the same
- * state and command always give the same result. Outputs are rounded to float32, the wire
- * precision, so the server keeps simulating from exactly what clients receive.
- */
-export function stepMove(sim: SimWorld, state: MoveState, cmd: MoveCommand, dt: number): void {
-  if (!state.active) return;
-
-  const f = Math.max(-1, Math.min(1, Math.trunc(cmd.f)));
-  const r = Math.max(-1, Math.min(1, Math.trunc(cmd.r)));
-  const sin = Math.sin(cmd.yaw);
-  const cos = Math.cos(cmd.yaw);
-  let wx = -sin * f + cos * r;
-  let wz = -cos * f - sin * r;
-  const len = Math.hypot(wx, wz);
-  if (len > 0) {
-    wx = (wx / len) * WALK_SPEED;
-    wz = (wz / len) * WALK_SPEED;
-  }
-
-  if (cmd.jump && state.grounded) state.vy = JUMP_VELOCITY;
-  state.vy -= GRAVITY * dt;
-  _delta.x = (wx + state.kx) * dt;
-  _delta.y = state.vy * dt;
-  _delta.z = (wz + state.kz) * dt;
-  const decay = Math.exp(-KNOCKBACK_DECAY * dt);
-  state.kx = f32(state.kx * decay);
-  state.kz = f32(state.kz * decay);
-
-  sim.mover.setTranslation({ x: state.x, y: state.y, z: state.z });
-  sim.controller.computeColliderMovement(sim.mover, _delta, undefined, MOVE_FILTER);
-  const move = sim.controller.computedMovement();
-  state.grounded = sim.controller.computedGrounded();
-  if (state.grounded && state.vy < 0) state.vy = 0;
-  state.vy = f32(state.vy);
-  state.x = f32(state.x + move.x);
-  state.y = f32(state.y + move.y);
-  state.z = f32(state.z + move.z);
-}
-
 export interface Vec3Like {
   x: number;
   y: number;
@@ -204,6 +124,20 @@ export interface Vec3Like {
 
 /** Distance along a unit ray to the first arena or trap surface, or `max` if none. */
 export function castSolid(sim: SimWorld, origin: Vec3Like, dir: Vec3Like, max: number): number {
+  const hit = castSolidHit(sim, origin, dir, max);
+  return hit ? hit.distance : max;
+}
+
+/** First arena or trap surface along a unit ray, with its normal. Reuses one result object. */
+export interface SolidHit {
+  distance: number;
+  nx: number;
+  ny: number;
+  nz: number;
+}
+const _hit: SolidHit = { distance: 0, nx: 0, ny: 0, nz: 0 };
+
+export function castSolidHit(sim: SimWorld, origin: Vec3Like, dir: Vec3Like, max: number): SolidHit | null {
   const { ray } = sim;
   ray.origin.x = origin.x;
   ray.origin.y = origin.y;
@@ -211,8 +145,13 @@ export function castSolid(sim: SimWorld, origin: Vec3Like, dir: Vec3Like, max: n
   ray.dir.x = dir.x;
   ray.dir.y = dir.y;
   ray.dir.z = dir.z;
-  const hit = sim.world.castRay(ray, max, true, undefined, SOLID_FILTER);
-  return hit ? hit.timeOfImpact : max;
+  const hit = sim.world.castRayAndGetNormal(ray, max, true, undefined, SOLID_FILTER);
+  if (!hit) return null;
+  _hit.distance = hit.timeOfImpact;
+  _hit.nx = hit.normal.x;
+  _hit.ny = hit.normal.y;
+  _hit.nz = hit.normal.z;
+  return _hit;
 }
 
 /**

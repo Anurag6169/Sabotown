@@ -18,16 +18,26 @@ things between versions (ray hit `toi` became `timeOfImpact`).
 - The Rapier module is passed in (`createSimWorld(RAPIER)`), never imported at runtime by
   `shared/`, so the same file loads in Node and Vite.
 - Call `RAPIER.init()` once per process or page and share the promise (`initSim` in
-  `client/src/net/connection.ts`). A second `init()` re-instantiates the WASM and every
-  existing object starts failing with "memory access out of bounds" or "recursive use".
+  `client/src/net/connection.ts`, `initRapier` in `server/src/ArenaRoom.ts`). Rapier's own
+  guard only skips work after an earlier call has *finished*: two overlapping calls (Strict
+  Mode, two rooms created at once) both load the WASM, and every existing object starts
+  failing with "memory access out of bounds", "recursive use" or "attempted to take
+  ownership of Rust value while it was borrowed".
 - The client draws with three.js meshes only; it has no rigid bodies.
 
 ## Player movement: one shared step
-- `stepMove(sim, state, cmd, dt)` moves one player: walk from the input, add knockback and
-  gravity, place the mover capsule at the player, run `computeColliderMovement`, read back.
+- `stepMove(sim, state, cmd, dt)` in `shared/src/movement.ts` moves one player: Titanfall-style
+  modes (ground, air, slide, wall-run) over a velocity that carries between steps, then the
+  mover capsule is placed at the player, moved with `computeColliderMovement` and read back.
+  Gravity is 20 m/s² (not 9.81) for snappy jumps; see docs/features/movement/design.md.
+- Wall-run walls and mantle ledges are found with short side/forward rays
+  (`castSolidHit`, which also returns the surface normal) against arena and trap colliders.
 - It must stay a pure function of (state, input): no time, no randomness, no other players.
   Outputs are rounded to float32 (the wire precision). Prove changes with the determinism
-  test in `shared/src/sim.test.ts`.
+  test in `shared/src/movement.test.ts`. Never let NaN reach Rapier (it panics and poisons the
+  whole WASM instance, so every room on the server breaks).
+- New `MoveState` fields must be added to the `Player` schema, `MOVE_STATE_FIELDS` and
+  `resetMovement`, or prediction will replay from a stale value.
 - Players don't collide with each other (D-008): the controller's filter sees ARENA and TRAP only.
 - Knockback (`kx`, `kz`) and launches (`vy`) are set by the server; the client's
   reconciler adopts them from the next snapshot. Don't apply them on the client.
@@ -64,5 +74,5 @@ Indices in `shared/src/physics.ts`; masks built with `interactionGroups()` in `s
 ## Checklist
 - [ ] Collider added in `shared/src/sim.ts`, so server and client worlds match
 - [ ] Collision groups from `shared/src/physics.ts`
-- [ ] `stepMove` still deterministic (`pnpm test` in `shared/`)
+- [ ] `stepMove` still deterministic (`pnpm test` in `shared/`, `movement.test.ts`)
 - [ ] Logic that decides damage or knockback runs on the server
