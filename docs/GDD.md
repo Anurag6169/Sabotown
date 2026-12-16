@@ -1,0 +1,69 @@
+# Sabotown — Game Design Document
+
+**Version:** 0.1 · **Updated:** 2026-12-17 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log)
+
+## Summary
+A browser 3D party shooter for 2–4 friends. Every round each player grabs an item from a crate, places it in the arena, then everyone fights in the arena they just booby-trapped. Traps stay for the whole match, so the arena gets more ridiculous every round. First to 15 points wins; most points come from kills, and the best ones come from your own trap.
+
+| | |
+|---|---|
+| Genre and camera | Arena party shooter; third-person over-the-shoulder in fights, free overhead camera while placing [ASSUMPTION] |
+| Audience | Friend groups goofing around on Discord; casual, not competitive |
+| Platforms and input | Desktop browser (Chrome, Edge, Firefox), mouse and keyboard |
+| Session | Match of ~10–15 min (≤12 rounds of ~90 s) |
+| Engine | React Three Fiber + drei, Rapier physics, Colyseus server (authoritative), Vite + TypeScript monorepo |
+| Scope | Friends prototype, no deadline; MVP = 2–4 players, 1 arena, 1 weapon, 5 traps |
+| References | Ultimate Chicken Horse (everyone places one item per round, points race); slapstick ragdoll party games (deaths are the comedy) |
+
+## Pillars
+1. **Everyone builds the problem.** The only hazards are the ones players placed; the base arena is plain. Rules out pre-made level hazards and random events.
+2. **Chaos over fairness.** Traps hurt everyone, including their owner, and knockback is huge. Rules out ranked play and tight competitive balance.
+3. **Short rounds, fast comebacks.** Fights last ≤60 s and death costs 3 s. Rules out loadouts, long menus and elimination waits.
+4. **Readable mess.** With 30+ items placed, every trap is still recognisable at a glance by shape and danger colour. Rules out realistic art and dark lighting.
+
+## Core loop
+```
+pick an item → place it → fight through everyone's traps → score → arena is nastier → next round
+```
+- **Seconds:** shoot, dodge, get launched ([combat](features/combat/design.md)); trigger and avoid [traps](features/traps/design.md).
+- **Minutes:** one round = pick → place → fight → score ([round flow](features/round-flow/design.md)).
+- **Session:** first to 15 points; the arena layout is the match's story.
+
+## Feature index
+
+| Feature | Status | Scope | Summary | Docs |
+|---|---|---|---|---|
+| Round flow | designed | MVP | Pick 10 s → place 20 s → fight 60 s → score 5 s; first to 15 points | [design](features/round-flow/design.md) |
+| Traps | designed | MVP | 5 hazards + 2 utilities, grid placement, persist all match, hurt everyone | [design](features/traps/design.md) |
+| Combat | designed | MVP | 100 HP, one hitscan blaster, big knockback, 3 s respawn | [design](features/combat/design.md) |
+| Arena | idea | MVP | One ~40 × 40 m plain arena with 4 spawn zones, low cover and a fall-off edge | — |
+| Lobby | idea | MVP | Create a room, share a 4-letter code, friends join, host starts | — |
+| Netcode | idea | MVP | Colyseus room, server decides hits and trap triggers, clients send input | — |
+| HUD | idea | MVP | Health, ammo, phase timer, scoreboard, kill feed | — |
+| Audio | idea | MVP | Silly SFX for shots, hits, explosions and deaths | — |
+| Ragdolls | idea | later | Physics ragdoll on death | — |
+| Cosmetics | idea | later | Hats and colours chosen in the lobby | — |
+| More content | idea | later | More arenas, weapons and traps | — |
+
+## Milestones
+1. **M1, single-player greybox:** round flow, combat, landmine + spinning blade + bounce pad, against 3 dummy targets that wander · done when: a 5-round match runs with traps persisting between rounds and the scoreboard matching every kill.
+2. **M2, multiplayer:** lobby, netcode · done when: 4 browser clients finish a match together with the server deciding every hit.
+3. **M3, MVP content:** all traps, arena, HUD, audio · done when: friends play a full match without help.
+
+## Decisions
+
+| ID | Date | Decision | Alternatives considered | Why | Affects |
+|---|---|---|---|---|---|
+| D-001 | 2026-12-17 | Arena brawl: everyone fights in the shared trap arena | race to a goal with guns (closer to UCH) | user's choice; shooting is the core verb, no goal to design around | [round flow](features/round-flow/design.md) |
+| D-002 | 2026-12-17 | React Three Fiber + Rapier + Colyseus | Babylon.js; plain three.js; PlayroomKit (host-run) | user wants three.js and to learn; server-side hit checks won't be outgrown | all |
+| D-003 | 2026-12-17 | Build the loop single-player (M1) before any netcode | multiplayer from day one | if the loop isn't fun alone, networking won't fix it, and reworking is cheaper | milestones |
+
+## Open questions
+- **Assumptions to confirm:** third-person fight camera; overhead placing camera; traps hurt their owner; every number marked `[ASSUMPTION]` in the feature notes.
+- **Risks:**
+  - *Is fighting in a full arena fun, or just random?* Find out in M1 with 5+ rounds of traps.
+  - *Arena clutter* by round 10 (40 items). Watch frame rate and readability in M1; the bomb and item cap are the levers.
+  - *Netcode for hitscan* on a home-region server. Test at 150 ms simulated lag in M2.
+
+## Change log
+**0.1 (2026-12-17):** first draft; round flow, traps and combat designed.
