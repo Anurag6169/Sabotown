@@ -5,9 +5,16 @@ description: Sabotown's art direction and post-processing rules (@react-three/po
 
 # Visual style for Sabotown
 
-## Look: "toybox" (D-010, docs/features/characters/design.md)
+## Look: cel-shaded "toybox" (D-010, D-011, docs/features/characters/design.md)
+- **Cel shading everywhere:** use `<Toon color=…/>` from `client/src/scene/toon.tsx`
+  (MeshToonMaterial with the shared three-band `toonGradient()`), never
+  `meshStandardMaterial`. Put `<Ink />` inside every solid mesh bigger than ~6 cm
+  (`<Ink thickness={INK_THICK} />` for arena pieces). drei `Outlines` thickness is in
+  **screen pixels** when `screenspace` is false (the default), not metres.
+- Lighting for toon: ambient ~0.7 + one strong sun ~2.8 with `shadow-normalBias` (toon
+  bands make shadow acne very visible). Hemisphere light only as a faint tint.
 - Chunky toy figures built from primitives in code (balls, boxes, cylinders, cones),
-  saturated flat colors, slightly rough plastic (`roughness ≈ 0.55`), big googly eyes.
+  saturated flat colors, big googly eyes.
   Silly and original: never copy a known game's characters or look.
 - Characters live in `client/src/entities/player/models.tsx` and place a shared `Rig`
   (legs, arms, head, spin); `Avatars.tsx` poses them procedurally. A new character must fit
@@ -16,7 +23,7 @@ description: Sabotown's art direction and post-processing rules (@react-three/po
 - Exaggerated poses beat smooth animation: lean, squash on landing, flail in the air.
 - Model files (Kenney/Quaternius packs, Mixamo animations) only if the user picks a
   different style later. Keep models < 5k triangles (players < 10k).
-- Materials: `MeshStandardMaterial` with flat colors. Use `flatShading` if it fits.
+- Glowing bits: `<Toon emissive=… />` (emissiveIntensity > 1) for bloom later.
 - Readability beats beauty: a player must be able to see every trap at a glance.
   - Traps get a bright danger color (orange/red) or a visible outline.
   - Each player has a strong team/player color on body or hat.

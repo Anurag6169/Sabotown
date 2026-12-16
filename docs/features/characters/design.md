@@ -4,9 +4,10 @@
 
 Silly playable characters and hats, picked in the lobby. They are pure looks: every character has the same body to the game, so the pick is about showing off and laughing at each other. Serves *Readable mess* (each friend is recognisable at a glance) and the party tone. User request: "funny character customization".
 
-## Art style: toybox
+## Art style: cel-shaded toybox
 - Chunky toy figures built from simple shapes (balls, boxes, cylinders, cones), no model files.
-- Saturated flat colours, slightly rough plastic look; big googly eyes; nothing realistic.
+- **Cel shading** ([D-011](../../GDD.md#decisions)): three hard light bands (shadow, mid, lit) instead of smooth shading, and a dark violet ink outline about 2.5 px wide around every solid shape (3 px on arena pieces). Tiny details (pupils, spikes) get no outline.
+- Saturated flat colours; big googly eyes; nothing realistic.
 - Every character wears one piece in its **player colour** (scarf, chest panel, tabard, shirt, sneakers, plume) so teams and the scoreboard match.
 - Exaggerated poses beat smooth animation: lean, squash, flail.
 
@@ -38,5 +39,4 @@ Silly playable characters and hats, picked in the lobby. They are pure looks: ev
 - Two friends can pick the same character; the player colour tells them apart.
 
 ## Open questions
-- [ASSUMPTION] Toybox primitives as the art style until the user picks one; see the open questions in the [GDD](../../GDD.md#open-questions).
 - More characters, outfits and emotes later; unlocks are out of scope.

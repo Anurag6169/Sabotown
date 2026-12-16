@@ -1,6 +1,6 @@
 # Sabotown — Game Design Document
 
-**Version:** 0.5 · **Updated:** 2026-12-17 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log) · [Architecture](ARCHITECTURE.md)
+**Version:** 0.6 · **Updated:** 2026-12-17 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log) · [Architecture](ARCHITECTURE.md)
 
 ## Summary
 A browser 3D party shooter for 2–4 friends. Every round each player grabs an item from a crate, places it in the arena, then everyone fights in the arena they just booby-trapped. Traps stay for the whole match, so the arena gets more ridiculous every round. First to 15 points wins; most points come from kills, and the best ones come from your own trap.
@@ -67,9 +67,10 @@ pick an item → place it → fight through everyone's traps → score → arena
 | D-008 | 2026-12-17 | Movement is one shared step on `rapier3d-compat` 0.21 that moves a single "mover" capsule per call; players don't collide with each other | a full shared Rapier world with every player body; player-player blocking | each player's step is then a pure function of (state, input), which replay needs; walking through friends costs little in a chaos game | [netcode](features/netcode/implementation.md) |
 | D-009 | 2026-12-17 | Titanfall 2-style movement (slides, wall-runs, double jump) with gravity 20, in the shared server-authoritative step | keep walk-and-jump; client-side movement for responsiveness | user's request; movement skill makes fights fun before new weapons; keeping it in the shared step keeps prediction and server authority (D-006) | [movement](features/movement/design.md) |
 | D-010 | 2026-12-17 | Art style "toybox": characters and hats built from primitives in code, saturated flat colours, one player-colour piece each | Kenney/Quaternius model packs; custom Blender models | no asset pipeline needed yet, every look is easy to tweak, and it stays original; can be swapped for models once the user picks a style | [characters](features/characters/design.md) |
+| D-011 | 2026-12-17 | Cel-shaded graphics: one three-band toon gradient on every surface plus dark pixel-width ink outlines (drei `Outlines`); keeps D-010's primitive characters | smooth toybox plastic; post-process edge-detect outlines | user's choice; per-mesh outlines need no post-processing pass and stay crisp at any distance | [characters](features/characters/design.md) |
 
 ## Open questions
-- **Assumptions to confirm:** third-person fight camera; overhead placing camera; traps hurt their owner; the toybox art style (D-010); every number marked `[ASSUMPTION]` in the feature notes.
+- **Assumptions to confirm:** third-person fight camera; overhead placing camera; traps hurt their owner; every number marked `[ASSUMPTION]` in the feature notes.
 - **Risks:**
   - *Is fighting in a full arena fun, or just random?* Find out in M1 with 5+ rounds of traps.
   - *Arena clutter* by round 10 (40 items). Watch frame rate and readability in M1; the bomb and item cap are the levers.
@@ -77,6 +78,7 @@ pick an item → place it → fight through everyone's traps → score → arena
   - *Bundle size:* Rapier 0.21's compat build inlines its WASM; the client bundle is 5.9 MB (2.1 MB gzipped).
 
 ## Change log
+**0.6 (2026-12-17):** cel-shaded graphics chosen by the user (D-011): toon shading and ink outlines on everything.
 **0.5 (2026-12-17):** [movement](features/movement/design.md) and [characters](features/characters/design.md) in progress; wall-run walls and towers added to the arena; bounce pad and mine lift raised for gravity 20; weapons and game modes listed as ideas; D-009, D-010 logged.
 **0.1 (2026-12-17):** first draft; round flow, traps and combat designed.
 **0.4 (2026-12-17):** M2 multiplayer in progress: [lobby](features/lobby/design.md) and [netcode](features/netcode/design.md) built on Colyseus 0.18; rules moved to the server; D-006, D-007, D-008 logged.

@@ -3,6 +3,7 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import type * as THREE from 'three';
 import type { CharacterId, HatId } from '@sabotown/shared';
 import { CharacterModel, type Rig } from '../entities/player/models';
+import { Toon } from '../scene/toon';
 
 // A small turntable of the chosen character in the lobby, in its own canvas: an idle sway,
 // a wave now and then, so friends can see what they're picking.
@@ -43,12 +44,12 @@ export function CharacterPreview(props: { character: CharacterId; hat: HatId; ac
   return (
     <div className="preview">
       <Canvas dpr={[1, 1.5]} camera={{ fov: 35, position: [0, 0.4, -4.6] }} onCreated={({ camera }) => camera.lookAt(0, 0.1, 0)}>
-        <hemisphereLight args={['#fff6e0', '#5a6a80', 1.2]} />
-        <directionalLight position={[2, 4, -3]} intensity={2} />
+        <ambientLight intensity={0.7} />
+        <directionalLight position={[2, 4, -3]} intensity={2.8} />
         <Turntable {...props} />
         <mesh position={[0, -0.92, 0]} rotation-x={-Math.PI / 2}>
           <circleGeometry args={[0.8, 32]} />
-          <meshStandardMaterial color="#d9cfb4" />
+          <Toon color="#d9cfb4" />
         </mesh>
       </Canvas>
     </div>

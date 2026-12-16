@@ -8,6 +8,7 @@ import { input } from '../../systems/input';
 import { now } from '../../systems/time';
 import { useGame, type RosterEntry } from '../../stores/game';
 import { CharacterModel, type Rig } from './models';
+import { Ink, toonGradient } from '../../scene/toon';
 
 // Every player's body, drawn from the server state: the local one from its reconciler
 // (predicted), the others from Predict's interpolation. Pure visuals; no physics here.
@@ -16,9 +17,10 @@ import { CharacterModel, type Rig } from './models';
 
 const gun = new THREE.BoxGeometry(0.12, 0.14, 0.6);
 const gunBarrel = new THREE.CylinderGeometry(0.035, 0.035, 0.2, 8).rotateX(Math.PI / 2);
-const gunMaterial = new THREE.MeshStandardMaterial({ color: '#3b4252', roughness: 0.5 });
-const barrelMaterial = new THREE.MeshStandardMaterial({ color: '#ffb347', roughness: 0.4 });
+const gunMaterial = new THREE.MeshToonMaterial({ color: '#3b4252', gradientMap: toonGradient() });
+const barrelMaterial = new THREE.MeshToonMaterial({ color: '#ffb347', gradientMap: toonGradient() });
 const FLASH = new THREE.Color('#ffffff');
+type FlashMaterial = THREE.MeshToonMaterial | THREE.MeshStandardMaterial;
 
 /** Rendered capsule centre of a player this frame, or null if unknown. */
 export function renderedPosition(id: string, out: THREE.Vector3): THREE.Vector3 | null {
@@ -68,17 +70,18 @@ function Avatar({ entry }: { entry: RosterEntry }) {
     flashUntil: 0,
     flashing: false,
   });
-  const materials = useRef<THREE.MeshStandardMaterial[]>([]);
-  const bases = useMemo(() => new Map<THREE.MeshStandardMaterial, THREE.Color>(), []);
+  const materials = useRef<FlashMaterial[]>([]);
+  const bases = useMemo(() => new Map<FlashMaterial, THREE.Color>(), []);
 
   // Collect the model's materials for the hit flash whenever the look changes.
   useEffect(() => {
-    const list: THREE.MeshStandardMaterial[] = [];
+    const list: FlashMaterial[] = [];
     bases.clear();
     pose.current?.traverse((o) => {
       const m = (o as THREE.Mesh).material;
       // The gun's materials are shared by every avatar: leave them out.
-      if (m instanceof THREE.MeshStandardMaterial && m !== gunMaterial && m !== barrelMaterial) {
+      // Outlines (ShaderMaterial) have no emissive and are skipped too.
+      if ((m instanceof THREE.MeshToonMaterial || m instanceof THREE.MeshStandardMaterial) && m !== gunMaterial && m !== barrelMaterial) {
         list.push(m);
         bases.set(m, m.emissive.clone());
       }
@@ -177,7 +180,9 @@ function Avatar({ entry }: { entry: RosterEntry }) {
       {/* The gun sits where shots start (MUZZLE_OFFSET), whatever the character, and stays
           level while the body leans: it is outside the posed group. */}
       <group ref={gunRef} position={[MUZZLE_OFFSET[0], MUZZLE_OFFSET[1] - 0.08, -0.3]}>
-        <mesh geometry={gun} material={gunMaterial} castShadow />
+        <mesh geometry={gun} material={gunMaterial} castShadow>
+          <Ink />
+        </mesh>
         <mesh geometry={gunBarrel} material={barrelMaterial} position={[0, 0.02, -0.38]} />
       </group>
     </group>
