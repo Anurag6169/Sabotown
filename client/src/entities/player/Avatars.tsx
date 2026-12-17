@@ -8,7 +8,8 @@ import { input } from '../../systems/input';
 import { now } from '../../systems/time';
 import { isZapped } from '../../systems/zap';
 import { useGame, type RosterEntry } from '../../stores/game';
-import { CharacterModel, type Rig } from './models';
+import { CharacterModel, useRig } from './models';
+import { animateExtras } from './extras';
 import { Toon, toonGradient } from '../../scene/toon';
 
 // Every player's body, drawn from the server state: the local one from its reconciler
@@ -51,6 +52,8 @@ interface Anim {
   wasGrounded: boolean;
   hits: number;
   flashUntil: number;
+  /** When the last hit landed (now()), for reactions like Mitts's ears popping off. */
+  hitAt: number;
   /** What the body's emissive shows now: 0 its own, 1 white (hit flash), 2 zap violet. */
   glow: number;
 }
@@ -168,14 +171,7 @@ function Avatar({ entry }: { entry: RosterEntry }) {
   const group = useRef<THREE.Group>(null);
   const pose = useRef<THREE.Group>(null);
   const gunRef = useRef<THREE.Group>(null);
-  const rig: Rig = {
-    legL: useRef<THREE.Group>(null),
-    legR: useRef<THREE.Group>(null),
-    armL: useRef<THREE.Group>(null),
-    armR: useRef<THREE.Group>(null),
-    head: useRef<THREE.Group>(null),
-    spin: useRef<THREE.Group>(null),
-  };
+  const rig = useRig();
   const anim = useRef<Anim>({
     stride: 0,
     lean: 0,
@@ -186,6 +182,7 @@ function Avatar({ entry }: { entry: RosterEntry }) {
     wasGrounded: true,
     hits: -1,
     flashUntil: 0,
+    hitAt: -10,
     glow: 0,
   });
   const materials = useRef<FlashMaterial[]>([]);
@@ -205,7 +202,7 @@ function Avatar({ entry }: { entry: RosterEntry }) {
       }
     });
     materials.current = list;
-  }, [entry.character, entry.hat, entry.color, bases]);
+  }, [entry.character, entry.hat, entry.face, entry.outfit, entry.color, bases]);
 
   useFrame((_, delta) => {
     const g = group.current;
@@ -281,9 +278,14 @@ function Avatar({ entry }: { entry: RosterEntry }) {
       else rig.spin.current.rotation.z = Math.sin(now() * 7 + speed) * (0.1 + Math.min(0.3, speed * 0.03));
     }
 
+    animateExtras(rig, now(), now() - a.hitAt, speed);
+
     // Hit flash: everything glows white briefly. Zapped: flicker violet and white instead.
     if (a.hits !== p.hits) {
-      if (a.hits >= 0) a.flashUntil = now() + HIT_FLASH_S;
+      if (a.hits >= 0) {
+        a.flashUntil = now() + HIT_FLASH_S;
+        a.hitAt = now();
+      }
       a.hits = p.hits;
     }
     const glow = zapped ? (Math.floor(now() * ZAP_FLICKER_HZ) % 2 === 0 ? 2 : 1) : now() < a.flashUntil ? 1 : 0;
@@ -296,7 +298,7 @@ function Avatar({ entry }: { entry: RosterEntry }) {
   return (
     <group ref={group} visible={false} name={`player-${entry.name}`}>
       <group ref={pose}>
-        <CharacterModel character={entry.character} hat={entry.hat} accent={entry.color} rig={rig} />
+        <CharacterModel character={entry.character} hat={entry.hat} face={entry.face} outfit={entry.outfit} accent={entry.color} rig={rig} />
       </group>
       {/* The gun sits where shots start (MUZZLE_OFFSET), whatever the character, and stays
           level while the body leans: it is outside the posed group. */}

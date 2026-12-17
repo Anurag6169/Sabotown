@@ -1,4 +1,4 @@
-import { defaultCharacter, isCharacterId, isHatId, isWeaponId, type ItemId, type Rotation } from '@sabotown/shared';
+import { defaultCharacter, isCharacterId, isFaceId, isHatId, isOutfitId, isWeaponId, type ItemId, type Rotation } from '@sabotown/shared';
 import { colorForSlot, useGame, type CrateSlot, type MatchPhase, type NetItem, type RosterEntry } from '../stores/game';
 import type { NetState } from './types';
 
@@ -17,6 +17,8 @@ export function mirrorState(state: NetState, myId: string): void {
       color: colorForSlot(p.slot),
       character: isCharacterId(p.character) ? p.character : defaultCharacter(p.slot),
       hat: isHatId(p.hat) ? p.hat : 'none',
+      face: isFaceId(p.face) ? p.face : 'none',
+      outfit: isOutfitId(p.outfit) ? p.outfit : 'none',
       weapon: isWeaponId(p.weapon) ? p.weapon : 'blaster',
       score: p.score,
       roundPoints: p.roundPoints,

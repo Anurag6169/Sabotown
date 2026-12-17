@@ -46,7 +46,9 @@ import {
   type WeaponId,
   defaultCharacter,
   isCharacterId,
+  isFaceId,
   isHatId,
+  isOutfitId,
   resetMovement,
   stepMove,
   survivalPoints,
@@ -153,6 +155,8 @@ export class Match {
     p.slot = slot;
     p.character = defaultCharacter(slot);
     p.hat = 'none';
+    p.face = 'none';
+    p.outfit = 'none';
     p.weapon = 'blaster';
     p.hp = PLAYER_HP;
     p.alive = true;
@@ -175,18 +179,22 @@ export class Match {
     if (this.state.hostId === id) this.state.hostId = this.state.players.keys().next().value ?? '';
   }
 
-  /** Changes a player's looks. Any phase: it never changes the rules. Returns an error or null. */
-  customize(id: string, character: unknown, hat: unknown): string | null {
+  /**
+   * Changes a player's looks: any of character, hat, face and outfit. Any phase: it never changes
+   * the rules. Checks every part first, so a bad part changes nothing. Returns an error or null.
+   */
+  customize(id: string, look: { character?: unknown; hat?: unknown; face?: unknown; outfit?: unknown }): string | null {
     const p = this.state.players.get(id);
     if (!p) return 'Not in this room';
-    if (character !== undefined) {
-      if (!isCharacterId(character)) return 'Unknown character';
-      p.character = character;
-    }
-    if (hat !== undefined) {
-      if (!isHatId(hat)) return 'Unknown hat';
-      p.hat = hat;
-    }
+    const { character, hat, face, outfit } = look ?? {};
+    if (character !== undefined && !isCharacterId(character)) return 'Unknown character';
+    if (hat !== undefined && !isHatId(hat)) return 'Unknown hat';
+    if (face !== undefined && !isFaceId(face)) return 'Unknown face';
+    if (outfit !== undefined && !isOutfitId(outfit)) return 'Unknown outfit';
+    if (character !== undefined) p.character = character;
+    if (hat !== undefined) p.hat = hat;
+    if (face !== undefined) p.face = face;
+    if (outfit !== undefined) p.outfit = outfit;
     return null;
   }
 

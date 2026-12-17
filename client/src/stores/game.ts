@@ -4,7 +4,9 @@ import {
   PLAYER_COLORS,
   PLAYER_HP,
   type CharacterId,
+  type FaceId,
   type HatId,
+  type OutfitId,
   type ItemId,
   type WeaponId,
   type Phase,
@@ -43,6 +45,8 @@ export interface RosterEntry {
   color: string;
   character: CharacterId;
   hat: HatId;
+  face: FaceId;
+  outfit: OutfitId;
   weapon: WeaponId;
   score: number;
   roundPoints: number;

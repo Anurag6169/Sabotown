@@ -84,16 +84,21 @@ describe('lobby', () => {
     expect(m.start('a')).toMatch(/at least/);
   });
 
-  it('players start as different characters and can change character and hat', () => {
+  it('players start as different characters and can change any part of their look', () => {
     expect(p('a').character).not.toBe(p('b').character);
-    expect(p('a').hat).toBe('none');
-    expect(m.customize('a', 'zib', 'crown')).toBeNull();
+    expect([p('a').hat, p('a').face, p('a').outfit]).toEqual(['none', 'none', 'none']);
+    expect(m.customize('a', { character: 'zib', hat: 'crown' })).toBeNull();
     expect([p('a').character, p('a').hat]).toEqual(['zib', 'crown']);
-    expect(m.customize('a', undefined, 'party')).toBeNull();
-    expect([p('a').character, p('a').hat]).toEqual(['zib', 'party']);
-    expect(m.customize('a', 'mario', undefined)).toMatch(/Unknown/);
-    expect(m.customize('a', undefined, 42)).toMatch(/Unknown/);
-    expect(p('a').character).toBe('zib');
+    expect(m.customize('a', { hat: 'party', face: 'shades', outfit: 'briefs' })).toBeNull();
+    expect([p('a').character, p('a').hat, p('a').face, p('a').outfit]).toEqual(['zib', 'party', 'shades', 'briefs']);
+    expect(m.customize('a', { character: 'pugsy' })).toBeNull();
+    expect(p('a').character).toBe('pugsy');
+    expect(m.customize('a', { character: 'mario' })).toMatch(/Unknown/);
+    expect(m.customize('a', { hat: 42 })).toMatch(/Unknown/);
+    expect(m.customize('a', { face: 'mask' })).toMatch(/Unknown/);
+    // One bad part refuses the whole change.
+    expect(m.customize('a', { character: 'meowl', outfit: 'suit' })).toMatch(/Unknown outfit/);
+    expect([p('a').character, p('a').outfit]).toEqual(['pugsy', 'briefs']);
   });
 });
 

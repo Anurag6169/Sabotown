@@ -133,8 +133,13 @@ export class ArenaRoom extends Room<{ state: ArenaState; input: MoveInput }> {
       const why = this.match.setWeapon(client.sessionId, msg?.weapon);
       if (why) client.send('error', { text: why });
     });
-    this.onMessage('customize', (client, msg: { character?: unknown; hat?: unknown }) => {
-      const why = this.match.customize(client.sessionId, msg?.character, msg?.hat);
+    this.onMessage('customize', (client, msg: { character?: unknown; hat?: unknown; face?: unknown; outfit?: unknown }) => {
+      const why = this.match.customize(client.sessionId, {
+        character: msg?.character,
+        hat: msg?.hat,
+        face: msg?.face,
+        outfit: msg?.outfit,
+      });
       if (why) client.send('error', { text: why });
     });
 

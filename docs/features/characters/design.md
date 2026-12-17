@@ -1,18 +1,19 @@
 # Characters
 
-**Status:** in progress · **Updated:** 2026-12-17 · [GDD](../../GDD.md) · [Implementation](implementation.md) · [Testing](testing.md)
+**Status:** in progress · **Updated:** 2026-12-18 · [GDD](../../GDD.md) · [Implementation](implementation.md) · [Testing](testing.md)
 
-Silly playable characters and hats, picked in the lobby. They are pure looks: every character has the same body to the game, so the pick is about showing off and laughing at each other. Serves *Readable mess* (each friend is recognisable at a glance) and the party tone. User request: "funny character customization".
+Silly playable characters and hats, picked in the lobby. They are pure looks: every character has the same body to the game, so the pick is about showing off and laughing at each other. Serves *Readable mess* (each friend is recognisable at a glance) and the party tone. User requests: "funny character customization"; then "more character designs and customizations … 5 more … graphics more in depth and detailed", with five funny animal photos as reference (a pug in underpants, a long-nosed borzoi, a kitten throwing its ears, a round pink-bellied puppy, a cat-owl). The five animals are original toy figures inspired by those photos.
 
 ## Art style: painted toybox
 - Chunky toy figures built from simple shapes (balls, boxes, cylinders, cones), no model files.
 - **Soft painterly shading** ([D-014](../../GDD.md#decisions), replacing D-011's cel bands and ink outlines): a soft light-to-shadow ramp and a pale sky-coloured rim light on every surface, so figures sit in the [open-air world](../art/design.md) and still read against it.
-- Saturated flat colours; big googly eyes; nothing realistic.
+- Saturated flat colours; big glossy cartoon eyes (iris, pupil and two glints); nothing realistic.
+- **Detail:** every figure has small touches that reward a close look (Bolt's rivets and wind-up key, Clucky's costume zip, Nana's ripeness speckles, Sir Dent's bucket handle, Zib's holiday camera, Spike's ribs). Furry and feathery characters get **fur shading**: a fine painted mottle and a soft light fringe on the silhouette.
 - Every character wears one piece in its **player colour** (scarf, chest panel, tabard, shirt, sneakers, plume) so teams and the scoreboard match.
 - Exaggerated poses beat smooth animation: lean, squash, flail.
 
 ## Rules
-1. Six characters, all original:
+1. Eleven characters, all original:
    | Character | Look |
    |---|---|
    | Clucky | A grown adult in a chicken suit: plump white body, comb, beak, wing arms, tail feathers |
@@ -21,22 +22,39 @@ Silly playable characters and hats, picked in the lobby. They are pure looks: ev
    | Sir Dent | A knight whose helmet is a dented bucket; plume and tabard in player colour |
    | Zib | One-eyed green alien tourist in a spotty shirt, two bobbing antennae |
    | Spike | Cool cactus with sunglasses, a flower on top and a scarf |
-2. Six hats on top of any character: none, party hat, propeller cap (spins faster in the air), top hat, traffic cone, crown.
-3. Players pick in the lobby, with a turning preview of themselves. Everyone sees everyone's pick. The pick is remembered for next time.
+   | Pugsy | A grumpy, smug pug in underpants (player colour) and a dog tag; corkscrew tail |
+   | Noodle | A borzoi with an absurdly long snout that arrives before the rest of him; bandana in player colour |
+   | Mitts | A big-eyed tabby kitten whose **ears pop off when hit** and land back on its head; scarf in player colour |
+   | Dumpling | A round sleeping puppy, mostly pink belly (which breathes); collar and dummy in player colour |
+   | Meowl | A cat's head on an owl's body: huge black eyes, speckled wings with player-colour tips |
+2. **Wardrobe:** on top of any character, a hat, a face piece and an outfit, each optional:
+   - Hats (10): none, party hat, propeller cap (spins faster in the air), top hat, traffic cone, crown, cat ears, beanie, cowboy hat, halo.
+   - Face (6): nothing, shades, heart specs, monocle, moustache, clown nose.
+   - Outfit (7): nothing, bow tie, dog tag, cape (player colour), tutu, briefs, floatie (with a rubber duck).
+   Every piece fits every character. A piece a character already has built in (Pugsy's briefs and dog tag) changes nothing; picked shades or heart specs replace Spike's own sunglasses.
+3. Players pick in the lobby's dressing room: a preview of themselves on a little lit stage, rocking side to side; arrows beside it step through the characters; tabs for Character, Hat, Face and Outfit; a *Surprise me* button picks a random look. Everyone sees everyone's pick. The whole look is remembered for next time.
 4. New players start as a different character per join slot, with no hat.
 5. Characters can be changed in any phase; it never changes the rules or the hitbox.
 6. **Animation** is procedural from movement: run cycle and bob from speed, lean into a sprint, tuck legs and flail arms in the air, lean back on slides, tilt off the wall on wall-runs, squash on landing, white flash when hit. The gun arm always points where the gun points.
+7. **Quirks:** tails wag (faster at a run), Dumpling's belly breathes, Mitts's ears hop off and flip when it's hit. In the lobby preview the ears pop every few seconds to show off.
 
 ## Numbers
 | Name | Value | Unit | What to watch in playtests |
 |---|---|---|---|
-| Characters | 6 | — | can you tell who's who across the arena? |
-| Hats | 6 | — | — |
+| Characters | 11 | — | can you tell who's who across the arena? |
+| Hats | 10 | — | — |
+| Face pieces | 6 | — | — |
+| Outfits | 7 | — | does a cape or floatie make anyone harder to read? |
+| Ear pop: flight time | 0.65 | s | long enough to notice, short enough to not look broken |
+| Ear pop: height | 0.55 | m | — |
+| Fur mottle / scale / fringe | 0.16 / 70 / 0.4 | — / per m / — | fur reads as fur, not noise, at fight distance |
 | Hitbox | same capsule for all, 1.8 × 0.35 m | m | does a big-looking character feel unfair to shoot? |
 
 ## Edge cases
-- An unknown character or hat sent to the server is refused with an error and nothing changes.
+- An unknown character, hat, face or outfit sent to the server is refused with an error and nothing changes, even if other parts of the same request were fine.
+- Noodle's snout and other parts (capes, floaties) stick out past the hitbox; shots that only touch them miss.
 - Two friends can pick the same character; the player colour tells them apart.
 
 ## Open questions
-- More characters, outfits and emotes later; unlocks are out of scope.
+- Emotes and colour variants per character later; unlocks are out of scope.
+- [ASSUMPTION] Mitts throws its ears only when hit; should it also throw them on a kill or an emote?

@@ -1,55 +1,87 @@
-import { useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
+import { useRef } from 'react';
 import type * as THREE from 'three';
-import type { CharacterId, HatId } from '@sabotown/shared';
-import { CharacterModel, type Rig } from '../entities/player/models';
+import type { CharacterId, FaceId, HatId, OutfitId } from '@sabotown/shared';
+import { CharacterModel, useRig } from '../entities/player/models';
+import { animateExtras, POP_S } from '../entities/player/extras';
 import { Toon } from '../scene/toon';
 
-// A small turntable of the chosen character in the lobby, in its own canvas: an idle sway,
-// a wave now and then, so friends can see what they're picking.
+// A small stage for the chosen character in the lobby, in its own canvas: it rocks from side
+// to side, bobs, waves now and then and shows off its quirks (wagging tail, popping ears), lit like a
+// little photo studio so the detail reads.
 
-function Turntable({ character, hat, accent }: { character: CharacterId; hat: HatId; accent: string }) {
+interface LookProps {
+  character: CharacterId;
+  hat: HatId;
+  face: FaceId;
+  outfit: OutfitId;
+  accent: string;
+}
+
+/** How often the turntable "hits" the character to show reactions like popping ears, s. */
+const SHOW_OFF_S = 3.5;
+
+function Turntable(props: LookProps) {
   const root = useRef<THREE.Group>(null);
-  const rig: Rig = {
-    legL: useRef<THREE.Group>(null),
-    legR: useRef<THREE.Group>(null),
-    armL: useRef<THREE.Group>(null),
-    armR: useRef<THREE.Group>(null),
-    head: useRef<THREE.Group>(null),
-    spin: useRef<THREE.Group>(null),
-  };
+  const rig = useRig();
   useFrame(({ clock }, delta) => {
     const t = clock.elapsedTime;
     if (root.current) {
-      root.current.rotation.y += delta * 0.6;
-      root.current.position.y = Math.abs(Math.sin(t * 2)) * 0.05;
+      // Rock to either side rather than spin: the face stays in view, profile and tail show too.
+      root.current.rotation.y = Math.sin(t * 0.45) * 1.1;
+      root.current.position.y = Math.abs(Math.sin(t * 2)) * 0.04;
     }
     const wave = Math.max(0, Math.sin(t * 0.9)) ** 4;
     if (rig.armR.current) rig.armR.current.rotation.z = wave * 2.6 + Math.sin(t * 12) * 0.3 * wave;
     if (rig.armL.current) rig.armL.current.rotation.x = Math.sin(t * 2) * 0.15;
     if (rig.head.current) rig.head.current.rotation.z = Math.sin(t * 1.3) * 0.08;
     if (rig.spin.current) {
-      if (hat === 'propeller') rig.spin.current.rotation.y += delta * 10;
+      if (props.hat === 'propeller') rig.spin.current.rotation.y += delta * 10;
       else rig.spin.current.rotation.z = Math.sin(t * 5) * 0.15;
     }
+    const sinceShowOff = (t % SHOW_OFF_S) - (SHOW_OFF_S - POP_S);
+    animateExtras(rig, t, sinceShowOff, 2);
   });
   return (
     <group ref={root}>
-      <CharacterModel character={character} hat={hat} accent={accent} rig={rig} />
+      <CharacterModel {...props} rig={rig} />
     </group>
   );
 }
 
-export function CharacterPreview(props: { character: CharacterId; hat: HatId; accent: string }) {
+export function CharacterPreview(props: LookProps) {
   return (
     <div className="preview">
-      <Canvas dpr={[1, 1.5]} camera={{ fov: 35, position: [0, 0.4, -4.6] }} onCreated={({ camera }) => camera.lookAt(0, 0.1, 0)}>
-        <ambientLight intensity={0.7} />
-        <directionalLight position={[2, 4, -3]} intensity={2.8} />
+      <Canvas shadows dpr={[1, 1.5]} camera={{ fov: 32, position: [0, 0.35, -4.8] }} onCreated={({ camera }) => camera.lookAt(0, 0.05, 0)}>
+        <hemisphereLight args={['#dfefff', '#8a7a5a', 1.1]} />
+        {/* Warm key light, a cool rim from behind and a soft fill from the other side. */}
+        <directionalLight
+          position={[2.2, 4, -3]}
+          intensity={2.4}
+          color="#fff1d6"
+          castShadow
+          shadow-mapSize={[1024, 1024]}
+          shadow-camera-left={-1.5}
+          shadow-camera-right={1.5}
+          shadow-camera-top={1.5}
+          shadow-camera-bottom={-1.5}
+          shadow-bias={-0.0005}
+        />
+        <directionalLight position={[-2, 2.5, 3]} intensity={1.6} color="#b8d8ff" />
+        <directionalLight position={[-3, 1, -2]} intensity={0.5} color="#ffd9e8" />
         <Turntable {...props} />
-        <mesh position={[0, -0.92, 0]} rotation-x={-Math.PI / 2}>
-          <circleGeometry args={[0.8, 32]} />
-          <Toon color="#d9cfb4" />
+        {/* A painted pedestal: a grassy top on a wooden drum. */}
+        <mesh position={[0, -0.94, 0]} receiveShadow>
+          <cylinderGeometry args={[0.85, 0.85, 0.06, 40]} />
+          <Toon color="#7fbf5a" />
+        </mesh>
+        <mesh position={[0, -1.12, 0]} receiveShadow>
+          <cylinderGeometry args={[0.83, 0.78, 0.3, 40]} />
+          <Toon color="#b07a45" />
+        </mesh>
+        <mesh position={[0, -0.97, 0]} rotation-x={Math.PI / 2}>
+          <torusGeometry args={[0.85, 0.02, 6, 40]} />
+          <Toon color="#5a9a40" />
         </mesh>
       </Canvas>
     </div>

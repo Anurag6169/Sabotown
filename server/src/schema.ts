@@ -35,9 +35,11 @@ export const Player = schema(
     name: t.string(),
     /** Join slot 0-3: spawn point and colour. */
     slot: t.uint8(),
-    /** Looks only (shared/src/characters.ts): a CharacterId and a HatId. */
+    /** Looks only (shared/src/characters.ts): a CharacterId, HatId, FaceId and OutfitId. */
     character: t.string(),
     hat: t.string(),
+    face: t.string(),
+    outfit: t.string(),
     /** Loadout (shared/src/weapons.ts WeaponId). */
     weapon: t.string(),
     hp: t.int16(),

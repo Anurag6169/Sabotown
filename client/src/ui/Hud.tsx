@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { graphics, setGraphicsQuality } from '../systems/graphics';
 import {
   CHARACTERS,
+  FACES,
   HATS,
+  OUTFITS,
   ITEMS,
   MAX_PLAYERS,
   MIN_PLAYERS_TO_START,
@@ -11,7 +13,9 @@ import {
   WIN_SCORE,
   YOLK_S,
   isCharacterId,
+  isFaceId,
   isHatId,
+  isOutfitId,
   type ItemId,
   weaponOf,
 } from '@sabotown/shared';
@@ -215,45 +219,86 @@ function Lobby() {
 
 const LOOK_KEY = 'sabotown.look';
 
-/** The saved character and hat from last time, sent once on joining a room. */
-function savedLook(): { character?: string; hat?: string } {
+/** The saved look from last time, sent once on joining a room. Unknown parts are dropped. */
+function savedLook(): Partial<Record<'character' | 'hat' | 'face' | 'outfit', string>> {
   try {
-    const v = JSON.parse(localStorage.getItem(LOOK_KEY) ?? '{}') as { character?: unknown; hat?: unknown };
-    return { character: isCharacterId(v.character) ? v.character : undefined, hat: isHatId(v.hat) ? v.hat : undefined };
+    const v = JSON.parse(localStorage.getItem(LOOK_KEY) ?? '{}') as Record<string, unknown>;
+    return {
+      character: isCharacterId(v.character) ? v.character : undefined,
+      hat: isHatId(v.hat) ? v.hat : undefined,
+      face: isFaceId(v.face) ? v.face : undefined,
+      outfit: isOutfitId(v.outfit) ? v.outfit : undefined,
+    };
   } catch {
     return {};
   }
 }
 
-/** Pick a character and a hat; the server stores them, every player sees them. */
+/** The dressing room's tabs: what each one picks from. */
+const WARDROBE = [
+  { slot: 'character', label: 'Character', options: CHARACTERS },
+  { slot: 'hat', label: 'Hat', options: HATS },
+  { slot: 'face', label: 'Face', options: FACES },
+  { slot: 'outfit', label: 'Outfit', options: OUTFITS },
+] as const;
+type Slot = (typeof WARDROBE)[number]['slot'];
+
+const pickRandom = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]!;
+
+/** Pick a character and what they wear; the server stores it, every player sees it. */
 function DressingRoom() {
   const me = useGame((s) => s.roster.find((r) => r.id === s.myId));
+  const [tab, setTab] = useState<Slot>('character');
   useEffect(() => {
-    const look = savedLook();
-    if (look.character || look.hat) send('customize', look);
+    const look = Object.fromEntries(Object.entries(savedLook()).filter(([, v]) => v));
+    if (Object.keys(look).length) send('customize', look);
   }, []);
   if (!me) return null;
-  const choose = (look: { character?: string; hat?: string }) => {
+  const choose = (look: Partial<Record<Slot, string>>) => {
     send('customize', look);
-    localStorage.setItem(LOOK_KEY, JSON.stringify({ character: me.character, hat: me.hat, ...look }));
+    const current = { character: me.character, hat: me.hat, face: me.face, outfit: me.outfit };
+    localStorage.setItem(LOOK_KEY, JSON.stringify({ ...current, ...look }));
   };
+  const step = (by: number) => {
+    const i = CHARACTERS.findIndex((c) => c.id === me.character);
+    choose({ character: CHARACTERS[(i + by + CHARACTERS.length) % CHARACTERS.length]!.id });
+  };
+  const surprise = () =>
+    choose({
+      character: pickRandom(CHARACTERS).id,
+      hat: pickRandom(HATS).id,
+      face: pickRandom(FACES).id,
+      outfit: pickRandom(OUTFITS).id,
+    });
   const info = CHARACTERS.find((c) => c.id === me.character);
+  const shelf = WARDROBE.find((w) => w.slot === tab)!;
   return (
     <div className="dressing">
-      <CharacterPreview character={me.character} hat={me.hat} accent={me.color} />
+      <div className="stage">
+        <button className="arrow" aria-label="Previous character" onClick={() => step(-1)}>
+          ‹
+        </button>
+        <CharacterPreview character={me.character} hat={me.hat} face={me.face} outfit={me.outfit} accent={me.color} />
+        <button className="arrow" aria-label="Next character" onClick={() => step(1)}>
+          ›
+        </button>
+      </div>
       <p className="char-name">{info?.name}</p>
       <p className="small blurb">{info?.blurb}</p>
-      <div className="choices" role="group" aria-label="Character">
-        {CHARACTERS.map((c) => (
-          <button key={c.id} className={c.id === me.character ? 'chosen' : ''} onClick={() => choose({ character: c.id })}>
-            {c.name}
+      <div className="tabs" role="tablist" aria-label="Wardrobe">
+        {WARDROBE.map((w) => (
+          <button key={w.slot} role="tab" aria-selected={w.slot === tab} className={w.slot === tab ? 'chosen' : ''} onClick={() => setTab(w.slot)}>
+            {w.label}
           </button>
         ))}
+        <button className="surprise" onClick={surprise} title="Random look">
+          🎲 Surprise me
+        </button>
       </div>
-      <div className="choices" role="group" aria-label="Hat">
-        {HATS.map((h) => (
-          <button key={h.id} className={h.id === me.hat ? 'chosen' : ''} onClick={() => choose({ hat: h.id })}>
-            {h.name}
+      <div className="choices" role="group" aria-label={shelf.label}>
+        {shelf.options.map((o) => (
+          <button key={o.id} className={o.id === me[shelf.slot] ? 'chosen' : ''} onClick={() => choose({ [shelf.slot]: o.id })}>
+            {o.name}
           </button>
         ))}
       </div>

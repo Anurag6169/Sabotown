@@ -96,8 +96,26 @@ button.primary:disabled { opacity: 0.5; cursor: default; }
 
 /* Lobby: room info on the left, the dressing room on the right. */
 .lobby { display: flex; gap: 40px; align-items: center; flex-wrap: wrap; justify-content: center; }
-.dressing { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 340px; }
-.preview { width: 240px; height: 280px; border-radius: 16px; background: radial-gradient(circle at 50% 40%, #4a6585, #1d2633); }
+.dressing { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 380px; }
+.stage { display: flex; align-items: center; gap: 6px; }
+.preview {
+  width: 260px; height: 300px; border-radius: 18px; overflow: hidden;
+  background: radial-gradient(circle at 50% 30%, #fdf3d8 0%, #c9e3f5 45%, #7fa8c9 100%);
+  box-shadow: inset 0 -30px 60px #2a3d5a55, 0 6px 18px #0005;
+}
+.stage .arrow {
+  font: inherit; font-size: 28px; line-height: 1; width: 40px; height: 40px; border-radius: 50%;
+  border: 2px solid #ffffff44; background: #0006; color: #fff; cursor: pointer;
+}
+.stage .arrow:hover, .tabs button:hover, .choices button:hover { border-color: #ffb347; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+.tabs button {
+  font: inherit; font-size: 13px; font-weight: 700; padding: 5px 12px; border-radius: 8px 8px 2px 2px;
+  border: 2px solid #ffffff33; background: #0004; color: #ffffffcc; cursor: pointer;
+}
+.tabs button.chosen { background: #ffffff; color: #1b1f2a; border-color: #ffffff; }
+.tabs .surprise { border-radius: 999px; margin-left: 6px; background: #6b4ab8aa; color: #fff; }
+.dressing > .choices { min-height: 70px; align-content: flex-start; }
 .char-name { font-size: 24px !important; font-weight: 800; margin: 0 !important; }
 .blurb { margin-top: 0 !important; min-height: 2.4em; }
 .choices { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }

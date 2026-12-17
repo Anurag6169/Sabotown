@@ -219,13 +219,21 @@ test('a look picked in the lobby is what the friend sees', async ({ browser }) =
   const errors: string[] = [];
   const { host, guest } = await makeRoom(browser, errors);
   const guestId = (await getState(guest)).myId;
-  await guest.getByRole('group', { name: 'Character' }).getByRole('button', { name: 'Zib' }).click();
-  await guest.getByRole('group', { name: 'Hat' }).getByRole('button', { name: 'Crown' }).click();
-  await waitFor(host, "s.roster.find((r) => r.id === arg)?.character === 'zib'", guestId);
-  await waitFor(host, "s.roster.find((r) => r.id === arg)?.hat === 'crown'", guestId);
-  await expect(guest.getByRole('button', { name: 'Zib' })).toHaveClass(/chosen/);
+  const wardrobe = (tab: string, item: string) =>
+    guest.getByRole('tab', { name: tab }).click().then(() => guest.getByRole('group', { name: tab }).getByRole('button', { name: item }).click());
+  await wardrobe('Character', 'Mitts');
+  await expect(guest.getByRole('button', { name: 'Mitts' })).toHaveClass(/chosen/);
+  await wardrobe('Hat', 'Crown');
+  await wardrobe('Face', 'Shades');
+  await wardrobe('Outfit', 'Briefs');
+  const seen = "((r) => r && r.character === 'mitts' && r.hat === 'crown' && r.face === 'shades' && r.outfit === 'briefs')(s.roster.find((r) => r.id === arg))";
+  await waitFor(host, seen, guestId);
+  // The arrows beside the preview step through the characters.
+  await guest.getByRole('button', { name: 'Next character' }).click();
+  await waitFor(host, "s.roster.find((r) => r.id === arg)?.character === 'dumpling'", guestId);
   // Remembered for next time.
-  expect(await guest.evaluate(() => localStorage.getItem('sabotown.look'))).toContain('zib');
+  const saved = JSON.parse((await guest.evaluate(() => localStorage.getItem('sabotown.look'))) ?? '{}');
+  expect(saved).toEqual({ character: 'dumpling', hat: 'crown', face: 'shades', outfit: 'briefs' });
   expect(errors).toEqual([]);
 });
 

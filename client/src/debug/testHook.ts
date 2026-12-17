@@ -61,6 +61,8 @@ export interface SabotownTestState {
     mode: number;
     character: string;
     hat: string;
+    face: string;
+    outfit: string;
     /** Where this page draws them right now (others are drawn a little in the past), or null. */
     seen: { x: number; y: number; z: number } | null;
     /** This page shows them being zapped by a ray gun (systems/zap.ts). */
@@ -109,6 +111,8 @@ export function installTestHook(): void {
           mode: p.mode,
           character: p.character,
           hat: p.hat,
+          face: p.face,
+          outfit: p.outfit,
           seen: renderedPosition(id, _seen) && { x: _seen.x, y: _seen.y, z: _seen.z },
           zapped: isZapped(id),
         });
