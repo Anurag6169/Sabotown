@@ -1,14 +1,39 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Callbacks, Client, Predict, type InputHandle, type Reconciler, type Room } from '@colyseus/sdk';
-import { MOVE_STATE_FIELDS, PHYSICS_STEP, createSimWorld, stepMove, syncTraps, type MoveCommand, type MoveState, type SimWorld } from '@sabotown/shared';
+import {
+  MOVE_STATE_FIELDS,
+  PHYSICS_STEP,
+  createSimWorld,
+  stepMove,
+  syncTraps,
+  weaponOf,
+  type MoveCommand,
+  type MoveState,
+  type SimWorld,
+} from '@sabotown/shared';
 import { initialMatch, useGame } from '../stores/game';
 import { spawnRemoteTracer } from '../entities/Tracers';
 import { clearEggs, onEggMessage, onSplatMessage } from '../entities/Eggs';
+import { clearBeams, onBeamTick } from '../entities/Beams';
+import { clearZaps } from '../systems/zap';
 import { mirrorState, resetMirror } from './mirror';
 import type { NetPlayer, NetState } from './types';
 
 // The connection to the game server (docs/features/netcode/design.md). Mutable, read every
 // frame by the driver and the renderers; React only sees what net/mirror.ts copies out.
+
+/** A resolved hitscan shot or beam tick (server/src/match.ts ShotEvent). */
+interface ShotMessage {
+  by: string;
+  /** Weapon id. */
+  w: string;
+  from: [number, number, number];
+  to: [number, number, number];
+  /** Player hit, or ''. */
+  hit: string;
+  /** Unit crosshair direction. */
+  d: [number, number, number];
+}
 
 /** Server URL: VITE_SERVER_URL, else the page's host on port 2567. */
 const SERVER_URL = import.meta.env.VITE_SERVER_URL ?? `ws://${location.hostname}:2567`;
@@ -93,8 +118,10 @@ function attach(room: Room): void {
   room.onMessage('error', (m: { text: string }) => useGame.getState().pushFeed(m.text));
   room.onMessage('egg', (m: Parameters<typeof onEggMessage>[0]) => onEggMessage(m, room.sessionId));
   room.onMessage('splat', (m: Parameters<typeof onSplatMessage>[0]) => onSplatMessage(m, room.sessionId));
-  room.onMessage('shot', (m: { by: string; from: [number, number, number]; to: [number, number, number] }) => {
-    if (m.by !== room.sessionId) spawnRemoteTracer(m.from, m.to);
+  room.onMessage('shot', (m: ShotMessage) => {
+    // Beam ticks keep a ray gun's beam alive and zap whoever it touches; other shots are tracers.
+    if (weaponOf(m.w).kind === 'beam') onBeamTick(m, room.sessionId);
+    else if (m.by !== room.sessionId) spawnRemoteTracer(m.from, m.to);
   });
   room.onLeave(() => {
     detach();
@@ -109,6 +136,8 @@ function detach(): void {
   net.cleanups = [];
   net.predict?.dispose();
   clearEggs();
+  clearBeams();
+  clearZaps();
   net.room = null;
   net.predict = null;
   net.input = null;

@@ -29,6 +29,7 @@ import {
   muzzleOf,
   onBouncePad,
   pointsForDeath,
+  resolveBeam,
   resolveShot,
   rollCrate,
   MoveMode,
@@ -66,9 +67,22 @@ import { CrateSlot, Item, Player, type ArenaState } from './schema';
 // No sockets here: the room feeds in inputs and messages and passes the hooks below, so the
 // whole match runs in unit tests.
 
+/** A resolved hitscan shot or beam tick, for clients to draw (tracer or beam). */
+export interface ShotEvent {
+  by: string;
+  weaponId: string;
+  /** The muzzle. */
+  from: Vec3Like;
+  /** Where it ended: a player, a wall or its range. */
+  to: Vec3Like;
+  hitId: string | null;
+  /** Unit crosshair direction: beams leave the gun along it, then bend to `to`. */
+  aim: Vec3Like;
+}
+
 export interface MatchHooks {
   feed(text: string): void;
-  shot(by: string, from: Vec3Like, to: Vec3Like): void;
+  shot(shot: ShotEvent): void;
   /** A projectile (egg) was launched; clients fly their own copy. */
   projectile(p: Projectile): void;
   /** A projectile struck something or popped. */
@@ -512,7 +526,7 @@ export class Match {
     const by = this.nameOf(credit.by);
     if (fell) return `${by} knocked ${v} off the arena`;
     if (credit.kind !== 'weapon') return `${by}'s trap got ${v}`;
-    return this.state.players.get(credit.by)?.weapon === 'chickenGun' ? `${by} egged ${v}` : `${by} blasted ${v}`;
+    return `${by} ${weaponOf(this.state.players.get(credit.by)?.weapon ?? '').verb} ${v}`;
   }
 
   // ---------------------------------------------------------------- weapons
@@ -556,17 +570,13 @@ export class Match {
       this.lobProjectile(id, weapon, { x: req.cx, y: req.cy, z: req.cz }, camDir, muzzle, targets);
       return true;
     }
-    const shot = resolveShot(
-      this.sim,
-      id,
-      { x: req.cx, y: req.cy, z: req.cz },
-      camDir,
-      muzzle,
-      weapon.range,
-      targets,
-    );
+    const camera = { x: req.cx, y: req.cy, z: req.cz };
+    const shot =
+      weapon.kind === 'beam'
+        ? resolveBeam(this.sim, id, camera, camDir, muzzle, weapon, targets)
+        : resolveShot(this.sim, id, camera, camDir, muzzle, weapon.range, targets);
     if (!shot) return true;
-    this.hooks.shot(id, muzzle, shot.end);
+    this.hooks.shot({ by: id, weaponId: weapon.id, from: muzzle, to: shot.end, hitId: shot.hitId, aim: camDir });
     if (shot.hitId) {
       const h = Math.hypot(shot.dir.x, shot.dir.z) || 1;
       this.damage(

@@ -3,9 +3,11 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import {
   CHICKEN_GUN,
   PHYSICS_STEP,
+  RAY_GUN,
   createSimWorld,
   isWeaponId,
   lobVelocity,
+  resolveBeam,
   splashDamage,
   stepProjectile,
   weaponOf,
@@ -40,6 +42,7 @@ function fly(p: Projectile, targets: ShotTarget[] = []): ProjectileHit | null {
 describe('weapons', () => {
   it('knows its ids; unknown ids fall back to the blaster', () => {
     expect(isWeaponId('chickenGun')).toBe(true);
+    expect(isWeaponId('rayGun')).toBe(true);
     expect(isWeaponId('bfg')).toBe(false);
     expect(weaponOf('bfg').id).toBe('blaster');
   });
@@ -94,5 +97,45 @@ describe('eggs', () => {
     while (!hit && steps++ < 400) hit = stepProjectile(sim, p, W, PHYSICS_STEP, []);
     expect(steps).toBeCloseTo(W.lifeS / PHYSICS_STEP, -1);
     expect(hit!.playerId).toBeNull();
+  });
+});
+
+describe('beams', () => {
+  const cam = { x: 10, y: 1.5, z: 2 };
+  const muzzle = { x: 10.35, y: 1.25, z: 0 };
+  const bob = { id: 'b', x: 10, y: 0.9, z: -8 };
+  /** Unit direction from `from` (default: the camera) to `p`. */
+  const toward = (p: { x: number; y: number; z: number }, from = cam) => {
+    const d = Math.hypot(p.x - from.x, p.y - from.y, p.z - from.z);
+    return { x: (p.x - from.x) / d, y: (p.y - from.y) / d, z: (p.z - from.z) / d };
+  };
+
+  it('hit straight like a hitscan gun, headshots included', () => {
+    const shot = resolveBeam(sim, 'a', cam, toward({ x: 10, y: 1.7, z: -8 }), muzzle, RAY_GUN, [bob]);
+    expect(shot?.hitId).toBe('b');
+    expect(shot!.headshot).toBe(true);
+  });
+
+  it('bend to cling to the player nearest the crosshair inside the cone', () => {
+    // 0.8 m beside Bob at 10 m: a straight miss, about 5° off. Cid is in the cone too, but further off.
+    const cid = { id: 'c', x: 11.9, y: 0.9, z: -8 };
+    const shot = resolveBeam(sim, 'a', cam, toward({ x: 10.8, y: 1.2, z: -8 }), muzzle, RAY_GUN, [cid, bob]);
+    expect(shot?.hitId).toBe('b');
+    expect(shot!.headshot).toBe(false); // clinging is a body hit
+    expect(Math.hypot(shot!.end.x - bob.x, shot!.end.z - bob.z)).toBeLessThan(0.4); // ends on Bob
+  });
+
+  it('never cling outside the cone, out of range or through cover', () => {
+    // About 15° off the crosshair.
+    expect(resolveBeam(sim, 'a', cam, toward({ x: 12.7, y: 1.2, z: -8 }), muzzle, RAY_GUN, [bob])?.hitId ?? null).toBeNull();
+    // Dead centre, but 24 m away: past the beam's range.
+    const far = { id: 'b', x: 10, y: 0.9, z: -24 };
+    expect(resolveBeam(sim, 'a', cam, toward(far), muzzle, RAY_GUN, [far])?.hitId ?? null).toBeNull();
+    // Behind the centre wall (0.5 m thick along z at the origin): the beam stops at the wall.
+    const cam2 = { x: 0, y: 1.5, z: 6 };
+    const hidden = { id: 'b', x: 0, y: 0.9, z: -4 };
+    const shot = resolveBeam(sim, 'a', cam2, toward({ x: 0.5, y: 1.2, z: -4 }, cam2), { x: 0.35, y: 1.25, z: 4 }, RAY_GUN, [hidden]);
+    expect(shot?.hitId ?? null).toBeNull();
+    expect(shot!.end.z).toBeGreaterThan(0.2);
   });
 });

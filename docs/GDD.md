@@ -1,6 +1,6 @@
 # Sabotown — Game Design Document
 
-**Version:** 0.8 · **Updated:** 2026-12-17 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log) · [Architecture](ARCHITECTURE.md)
+**Version:** 0.9 · **Updated:** 2026-12-17 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log) · [Architecture](ARCHITECTURE.md)
 
 ## Summary
 A browser 3D party shooter for 2–4 friends. Every round each player grabs an item from a crate, places it in the arena, then everyone fights in the arena they just booby-trapped. Traps stay for the whole match, so the arena gets more ridiculous every round. First to 15 points wins; most points come from kills, and the best ones come from your own trap.
@@ -44,7 +44,7 @@ pick an item → place it → fight through everyone's traps → score → arena
 | Audio | idea | MVP | Silly SFX for shots, hits, explosions and deaths | — |
 | Ragdolls | idea | later | Physics ragdoll on death | — |
 | Characters | in progress | MVP | 6 silly toybox characters + 6 hats picked in the lobby; looks only, same hitbox | [design](features/characters/design.md) |
-| Wacky weapons | in progress | MVP | Loadout of silly guns: Blaster and the Clucker (chicken gun lobbing eggs) so far; ray guns, futuristic and weird guns next | [design](features/weapons/design.md) |
+| Wacky weapons | in progress | MVP | Loadout of silly guns: Blaster, the Clucker (chicken gun lobbing eggs) and the Zap-O-Matic (ray gun with a clinging beam) so far; futuristic and weird guns next | [design](features/weapons/design.md) |
 | Art direction | in progress | MVP | Painterly open-air look: soft shading, big sky, warm sun, blue haze, wind-swept grass, cliffs and hills beyond the arena | [design](features/art/design.md) |
 | Game modes | idea | later | More modes beyond arena brawl | — |
 | More content | idea | later | More arenas, weapons and traps | — |
@@ -82,6 +82,7 @@ pick an item → place it → fight through everyone's traps → score → arena
   - *Bundle size:* Rapier 0.21's compat build inlines its WASM; the client bundle is 5.9 MB (2.1 MB gzipped).
 
 ## Change log
+**0.9 (2026-12-17):** [wacky weapons](features/weapons/design.md): the Zap-O-Matic ray gun, a held beam that clings to players near the crosshair.
 **0.8 (2026-12-17):** [art direction](features/art/design.md) in progress: painterly open-air look replaces cel shading (D-014).
 **0.7 (2026-12-17):** [wacky weapons](features/weapons/design.md) in progress: loadouts and the Clucker chicken gun; D-012, D-013 logged.
 **0.6 (2026-12-17):** cel-shaded graphics chosen by the user (D-011): toon shading and ink outlines on everything.

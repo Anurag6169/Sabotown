@@ -22,7 +22,7 @@ Rejected: client-authoritative movement (cheap, but knockback is the game and th
 | `client/src/net/NetDriver.tsx` | per frame: `predict.tick()`, then one input per due step |
 | `client/src/net/mirror.ts`, `types.ts` | copy rare state into zustand only when it changed; shapes of the decoded state |
 | `client/src/entities/player/Avatars.tsx` | draws every player from `predict.value()` |
-| `client/src/entities/player/FightControls.tsx` | camera, fire (`shoot` message + local tracer guess), reload |
+| `client/src/entities/player/FightControls.tsx` | camera, fire (`shoot` message + local tracer, egg or beam guess), reload |
 
 ## Data and config
 - **Config constants:** `TICK_RATE`, `PATCH_RATE`, `SHOT_ORIGIN_TOLERANCE`, `LAG_COMP_CAP_MS` (`shared/src/constants.ts`); `REMOTE_DELAY_MS`, `SNAP_M`, `smoothMs: 65` (`client/src/net/connection.ts`); `FRESH_INPUT_S` (`server/src/ArenaRoom.ts`); `FIRE_SLACK_S` (`server/src/match.ts`).

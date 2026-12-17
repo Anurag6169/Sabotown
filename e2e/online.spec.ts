@@ -271,3 +271,26 @@ test('the chicken gun lobs an egg that hits the friend and yolks their screen', 
   expect((await getState(host)).player.ammo).toBeLessThan(6);
   expect(errors).toEqual([]);
 });
+
+test('the ray gun beam clings to a friend beside the crosshair and zaps them', async ({ browser }) => {
+  const errors: string[] = [];
+  const { host, guest } = await makeRoom(browser, errors);
+  await host.getByRole('group', { name: 'Gun' }).getByRole('button', { name: /Zap-O-Matic/ }).click();
+  await waitFor(host, "s.player.weapon === 'rayGun'");
+  await startFight(host, guest);
+  await teleport(host, 4, 6);
+  await teleport(guest, 4, -4);
+  await host.evaluate(() => window.__sabotown!.unprotect());
+  await waitFor(host, 'Math.abs(s.player.z - 6) < 0.2 && s.player.grounded');
+  await seesAt(host, 'Gus', 4, -4);
+  await lockMouse(host);
+  // 0.8 m to the side of the friend: a straight ray misses, so only the clinging beam can hit.
+  await host.evaluate(() => window.__sabotown!.aimAt(4.8, 1.1, -4));
+  await host.mouse.down();
+  await waitFor(host, "s.players.some((q) => q.name === 'Gus' && q.zapped)");
+  await waitFor(guest, 's.player.hp < 100');
+  await waitFor(host, 's.player.ammo <= 33'); // holding the trigger keeps the beam ticking
+  await host.mouse.up();
+
+  expect(errors).toEqual([]);
+});

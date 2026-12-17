@@ -4,6 +4,7 @@ import { CAMERA_OFFSET } from '../config';
 import { input } from '../systems/input';
 import { net, send } from '../net/connection';
 import { renderedPosition } from '../entities/player/Avatars';
+import { isZapped } from '../systems/zap';
 import { useGame, type ConnStatus, type CrateSlot, type MatchPhase, type NetItem, type RosterEntry } from '../stores/game';
 
 // Everything is drawn in one WebGL canvas, so tests read game state from here (playtest skill).
@@ -62,6 +63,8 @@ export interface SabotownTestState {
     hat: string;
     /** Where this page draws them right now (others are drawn a little in the past), or null. */
     seen: { x: number; y: number; z: number } | null;
+    /** This page shows them being zapped by a ray gun (systems/zap.ts). */
+    zapped: boolean;
   }[];
   feed: string[];
   drawCalls: number;
@@ -107,6 +110,7 @@ export function installTestHook(): void {
           character: p.character,
           hat: p.hat,
           seen: renderedPosition(id, _seen) && { x: _seen.x, y: _seen.y, z: _seen.z },
+          zapped: isZapped(id),
         });
       return {
         ready: g.ready,

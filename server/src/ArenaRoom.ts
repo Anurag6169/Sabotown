@@ -79,7 +79,15 @@ export class ArenaRoom extends Room<{ state: ArenaState; input: MoveInput }> {
 
     this.match = new Match(this.state, this.sim, {
       feed: (text) => this.broadcast('feed', { text }),
-      shot: (by, from, to) => this.broadcast('shot', { by, from: [from.x, from.y, from.z], to: [to.x, to.y, to.z] }),
+      shot: ({ by, weaponId, from, to, hitId, aim }) =>
+        this.broadcast('shot', {
+          by,
+          w: weaponId,
+          from: [from.x, from.y, from.z],
+          to: [to.x, to.y, to.z],
+          hit: hitId ?? '',
+          d: [aim.x, aim.y, aim.z],
+        }),
       projectile: (p) =>
         this.broadcast('egg', { id: p.id, by: p.ownerId, w: p.weaponId, p: [p.x, p.y, p.z], v: [p.vx, p.vy, p.vz] }),
       splat: (p, hit) =>

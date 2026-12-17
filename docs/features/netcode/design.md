@@ -10,7 +10,7 @@ How 2–4 browsers share one match. The server runs the whole game, movement inc
 3. Movement is one shared step function. The server applies it to every player's inputs; the client applies the same function to its own inputs at once (prediction). When the server's answer differs, the client rewinds to it, replays the inputs the server hasn't seen yet, and smooths the difference out.
 4. Other players are drawn **80 ms** in the past, interpolated between server snapshots. Jumps of more than **3 m** (spawns, respawns) snap instead of sliding.
 5. Players don't block each other; they walk through each other and collide only with the arena and traps.
-6. **Shooting:** the client sends its camera position and look direction. The server refuses the shot if the player is dead, reloading, out of ammo, firing faster than the fire rate (with a little slack for jitter), or the camera is too far from the player. Otherwise it resolves the shot against other players' positions rewound to what the shooter saw ([combat](../combat/design.md) rule 7), then tells every client where the tracer went.
+6. **Shooting:** the client sends its camera position and look direction. The server refuses the shot if the player is dead, reloading, out of ammo, firing faster than the fire rate (with a little slack for jitter), or the camera is too far from the player. Otherwise it resolves the shot against other players' positions rewound to what the shooter saw ([combat](../combat/design.md) rule 7), then tells every client where the tracer went (or, for a beam weapon, where this tick of the beam ended and whom it hit).
 7. Traps run only on the server. Clients draw them from the server's item list (exploded mines included) and spin blades by the fight clock.
 
 ## Numbers

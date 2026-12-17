@@ -8,7 +8,17 @@ import {
   HIT_KNOCKBACK,
   PLAYER_RADIUS,
 } from './constants';
-import { CAPSULE_HALF_HEIGHT, castSolidHit, rayCapsule, type ShotTarget, type SimWorld, type Vec3Like } from './sim';
+import {
+  CAPSULE_HALF_HEIGHT,
+  castSolid,
+  castSolidHit,
+  rayCapsule,
+  resolveShot,
+  type ShotResult,
+  type ShotTarget,
+  type SimWorld,
+  type Vec3Like,
+} from './sim';
 
 // The guns (docs/features/weapons/design.md). Each player picks one as their loadout; the
 // server checks fire rate, ammo and hits with these numbers, the client paces and draws with
@@ -18,7 +28,9 @@ interface WeaponBase {
   id: string;
   name: string;
   blurb: string;
-  /** Shots per second (full auto while held). */
+  /** What the kill feed says: "Ann <verb> Bob". */
+  verb: string;
+  /** Shots per second (full auto while held); for beams, hit checks per second. */
   fireRate: number;
   magazine: number;
   reloadS: number;
@@ -57,12 +69,28 @@ export interface ProjectileWeapon extends WeaponBase {
   aimRange: number;
 }
 
-export type Weapon = HitscanWeapon | ProjectileWeapon;
+/**
+ * A held beam: while the trigger is down it checks for hits `fireRate` times a second, each
+ * check a hitscan tick (resolveBeam) that bends to cling to a player near the crosshair.
+ */
+export interface BeamWeapon extends WeaponBase {
+  kind: 'beam';
+  damageBody: number;
+  damageHead: number;
+  range: number;
+  /** Knockback added per tick, m/s. */
+  knockback: number;
+  /** Half-angle of the cone around the crosshair the beam bends to cling within, radians. */
+  clingCone: number;
+}
+
+export type Weapon = HitscanWeapon | ProjectileWeapon | BeamWeapon;
 
 export const BLASTER: HitscanWeapon = {
   id: 'blaster',
   name: 'Blaster',
   blurb: 'Reliable, boring, full auto. Your mum would approve.',
+  verb: 'blasted',
   kind: 'hitscan',
   fireRate: BLASTER_FIRE_RATE,
   magazine: BLASTER_MAGAZINE,
@@ -77,6 +105,7 @@ export const CHICKEN_GUN: ProjectileWeapon = {
   id: 'chickenGun',
   name: 'The Clucker',
   blurb: 'A rubber chicken that lays eggs at 30 m/s. Direct hits yolk their screen.',
+  verb: 'egged',
   kind: 'projectile',
   fireRate: 2.5,
   magazine: 6,
@@ -93,7 +122,23 @@ export const CHICKEN_GUN: ProjectileWeapon = {
   aimRange: 60,
 };
 
-export const WEAPONS = [BLASTER, CHICKEN_GUN] as const;
+export const RAY_GUN: BeamWeapon = {
+  id: 'rayGun',
+  name: 'Zap-O-Matic',
+  blurb: 'Retro ray gun. Hold to zap: the noodly beam clings to anyone near your crosshair.',
+  verb: 'zapped',
+  kind: 'beam',
+  fireRate: 12,
+  magazine: 36,
+  reloadS: 2,
+  damageBody: 5,
+  damageHead: 8,
+  range: 20,
+  knockback: 1.2,
+  clingCone: (8 * Math.PI) / 180,
+};
+
+export const WEAPONS = [BLASTER, CHICKEN_GUN, RAY_GUN] as const;
 export type WeaponId = (typeof WEAPONS)[number]['id'];
 
 export const isWeaponId = (v: unknown): v is WeaponId => WEAPONS.some((w) => w.id === v);
@@ -102,6 +147,66 @@ export const weaponOf = (id: string): Weapon => WEAPONS.find((w) => w.id === id)
 
 /** How long a direct egg hit covers the victim's screen in yolk, s (client effect). */
 export const YOLK_S = 1.5;
+
+// ------------------------------------------------------------------ beams
+
+const _toward = { x: 0, y: 0, z: 0 };
+
+/**
+ * One beam tick. A straight hitscan shot first (resolveShot: headshots count); when that misses
+ * every player, the beam bends to cling to the player nearest the crosshair inside the weapon's
+ * cone, if they're within range of the muzzle and nothing solid is in between. Clinging ticks are
+ * body hits that end on the front of the target's capsule. `camDir` must be a unit vector.
+ */
+export function resolveBeam(
+  sim: SimWorld,
+  shooterId: string,
+  camera: Vec3Like,
+  camDir: Vec3Like,
+  muzzle: Vec3Like,
+  w: BeamWeapon,
+  targets: readonly ShotTarget[],
+): ShotResult | null {
+  const straight = resolveShot(sim, shooterId, camera, camDir, muzzle, w.range, targets);
+  if (straight?.hitId) return straight;
+  let best: ShotTarget | null = null;
+  let bestAngle = w.clingCone;
+  let bestDistance = 0;
+  for (const t of targets) {
+    if (t.id === shooterId) continue;
+    // The angle off the crosshair as the player sees it: measured from the camera.
+    const cx = t.x - camera.x;
+    const cy = t.y - camera.y;
+    const cz = t.z - camera.z;
+    const cd = Math.hypot(cx, cy, cz);
+    if (cd < 1e-4) continue;
+    const angle = Math.acos(Math.min(1, Math.max(-1, (cx * camDir.x + cy * camDir.y + cz * camDir.z) / cd)));
+    if (angle >= bestAngle) continue;
+    // Range and cover from the gun.
+    const md = Math.hypot(t.x - muzzle.x, t.y - muzzle.y, t.z - muzzle.z);
+    if (md > w.range || md < 1e-4) continue;
+    _toward.x = (t.x - muzzle.x) / md;
+    _toward.y = (t.y - muzzle.y) / md;
+    _toward.z = (t.z - muzzle.z) / md;
+    if (castSolid(sim, muzzle, _toward, md) < md - PLAYER_RADIUS) continue;
+    best = t;
+    bestAngle = angle;
+    bestDistance = md;
+  }
+  if (!best) return straight;
+  const dir = {
+    x: (best.x - muzzle.x) / bestDistance,
+    y: (best.y - muzzle.y) / bestDistance,
+    z: (best.z - muzzle.z) / bestDistance,
+  };
+  const at = rayCapsule(muzzle, dir, best) ?? bestDistance;
+  return {
+    end: { x: muzzle.x + dir.x * at, y: muzzle.y + dir.y * at, z: muzzle.z + dir.z * at },
+    dir,
+    hitId: best.id,
+    headshot: false,
+  };
+}
 
 // ------------------------------------------------------------------ projectiles
 

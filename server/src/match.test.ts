@@ -10,6 +10,7 @@ import {
   PICK_S,
   PLACE_S,
   PLAYER_HP,
+  RAY_GUN,
   RESPAWN_DELAY_S,
   SCORE_S,
   SPAWN_PROTECTION_S,
@@ -241,6 +242,40 @@ describe('combat', () => {
     expect(splats[0]?.playerId).toBeNull();
     expect(p('b').alive).toBe(false);
     expect(feed.at(-1)).toBe('Ann egged Bob');
+  });
+
+  /** A shot request from the usual camera spot behind Ann, aimed at `point`. */
+  function aimAt(point: { x: number; y: number; z: number }) {
+    const cam = { x: 10, y: 1.5, z: 2 };
+    const d = Math.hypot(point.x - cam.x, point.y - cam.y, point.z - cam.z);
+    return { cx: cam.x, cy: cam.y, cz: cam.z, dx: (point.x - cam.x) / d, dy: (point.y - cam.y) / d, dz: (point.z - cam.z) / d };
+  }
+
+  it('the ray gun zaps in small ticks at its fire rate, clinging to a player near the crosshair', () => {
+    m.setWeapon('a', 'rayGun');
+    faceOff();
+    const tick = aimAt({ x: 10.8, y: 1.2, z: -8 }); // 0.8 m beside Bob: the beam bends onto him
+    let ticks = 0;
+    for (let i = 0; i < Math.round(1 / PHYSICS_STEP); i++) {
+      if (m.shoot('a', tick)) ticks++; // the trigger held for a second, asking every step
+      run(PHYSICS_STEP);
+    }
+    // 12 a second, plus at most the small burst the server allows for network jitter.
+    expect(ticks).toBeGreaterThanOrEqual(RAY_GUN.fireRate);
+    expect(ticks).toBeLessThanOrEqual(RAY_GUN.fireRate + 2);
+    expect(p('b').hp).toBe(PLAYER_HP - ticks * RAY_GUN.damageBody);
+    expect(p('a').ammo).toBe(RAY_GUN.magazine - ticks);
+    expect(p('b').z).toBeLessThan(-8.5); // shoved away from the shooter
+    expect(shots).toBe(ticks); // every tick is broadcast for the beam
+  });
+
+  it('a ray gun kill is a zapping', () => {
+    m.setWeapon('a', 'rayGun');
+    faceOff();
+    p('b').hp = RAY_GUN.damageBody;
+    expect(m.shoot('a', shotAtB)).toBe(true);
+    expect(p('b').alive).toBe(false);
+    expect(feed.at(-1)).toBe('Ann zapped Bob');
   });
 
   it('falling off with no recent hit is no one\'s kill', () => {

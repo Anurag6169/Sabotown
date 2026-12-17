@@ -11,6 +11,7 @@ import {
   weaponOf,
   horizontalSpeed,
   muzzleOf,
+  resolveBeam,
   resolveShot,
   type ShotTarget,
 } from '@sabotown/shared';
@@ -30,6 +31,7 @@ import { useGame } from '../../stores/game';
 import { debugView } from '../../debug/testHook';
 import { spawnTracer } from '../Tracers';
 import { launchLocalEgg } from '../Eggs';
+import { showLocalBeam } from '../Beams';
 import { renderedPosition } from './Avatars';
 
 // The local player's fight controls: over-the-shoulder camera, firing and reloading.
@@ -117,7 +119,9 @@ export function FightControls() {
     // Fire. The server checks rate and ammo again; this only paces what we send.
     const canFire = trigger && game.locked && !game.reloading;
     const shots = shotsDue(fire, now(), canFire, 1 / weapon.fireRate, game.ammo);
-    if (shots === 0) return;
+    // A beam is drawn every frame the trigger is held, not only on the ticks the server hears.
+    const beaming = weapon.kind === 'beam' && canFire && game.ammo > 0;
+    if (shots === 0 && !beaming) return;
     camera.getWorldDirection(_look);
     for (let i = 0; i < shots; i++) {
       send('shoot', { cx: camera.position.x, cy: camera.position.y, cz: camera.position.z, dx: _look.x, dy: _look.y, dz: _look.z });
@@ -129,6 +133,12 @@ export function FightControls() {
       targets.push({ id, x: _other.x, y: _other.y, z: _other.z });
     }
     muzzleOf(_pos, input.yaw, _muzzle);
+    if (weapon.kind === 'beam') {
+      // Our beam bends the way the server's tick will (the same shared resolveBeam).
+      const shot = resolveBeam(net.sim, game.myId, camera.position, _look, _muzzle, weapon, targets);
+      if (shot) showLocalBeam(game.myId, _muzzle, _look, shot.end, shot.hitId);
+      return;
+    }
     if (weapon.kind === 'projectile') {
       // Our own egg flies at once; the server's launch message claims it (entities/Eggs.tsx).
       aimPoint(net.sim, game.myId, camera.position, _look, weapon.aimRange, targets, _aim);

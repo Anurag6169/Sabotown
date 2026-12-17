@@ -383,7 +383,7 @@ function FightHud() {
         </div>
         <div>
           <small>{weaponOf(weapon).name.toUpperCase()}</small>
-          {reloading ? 'Reloading…' : `${ammo} / ${weaponOf(weapon).magazine}`}
+          {reloading ? (weaponOf(weapon).kind === 'beam' ? 'Recharging…' : 'Reloading…') : `${ammo} / ${weaponOf(weapon).magazine}`}
         </div>
       </div>
       {!alive && (

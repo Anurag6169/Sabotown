@@ -14,6 +14,7 @@ import { FightControls } from './entities/player/FightControls';
 import { Traps } from './entities/traps/Traps';
 import { Tracers } from './entities/Tracers';
 import { Eggs } from './entities/Eggs';
+import { Beams } from './entities/Beams';
 import { Hud } from './ui/Hud';
 import { NetDriver } from './net/NetDriver';
 import { initSim } from './net/connection';
@@ -62,6 +63,7 @@ export function App() {
           <Placement />
           <Tracers />
           <Eggs />
+          <Beams />
         </Suspense>
         <Post />
         {dev && stats && <StatsGl className="stats-gl" />}

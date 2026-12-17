@@ -6,6 +6,7 @@ import { HIT_FLASH_S } from '../../config';
 import { net } from '../../net/connection';
 import { input } from '../../systems/input';
 import { now } from '../../systems/time';
+import { isZapped } from '../../systems/zap';
 import { useGame, type RosterEntry } from '../../stores/game';
 import { CharacterModel, type Rig } from './models';
 import { Toon, toonGradient } from '../../scene/toon';
@@ -20,6 +21,13 @@ const gunBarrel = new THREE.CylinderGeometry(0.035, 0.035, 0.2, 8).rotateX(Math.
 const gunMaterial = new THREE.MeshToonMaterial({ color: '#3b4252', gradientMap: toonGradient() });
 const barrelMaterial = new THREE.MeshToonMaterial({ color: '#ffb347', gradientMap: toonGradient() });
 const FLASH = new THREE.Color('#ffffff');
+/** Zapped players flicker between this and white (systems/zap.ts). */
+const ZAP = new THREE.Color('#b45cff');
+/** Flickers per second while zapped. */
+const ZAP_FLICKER_HZ = 25;
+/** How far a zapped body jitters, m and rad. */
+const ZAP_JITTER = 0.05;
+const ZAP_TWITCH = 0.18;
 type FlashMaterial = THREE.MeshToonMaterial | THREE.MeshStandardMaterial;
 
 /** Rendered capsule centre of a player this frame, or null if unknown. */
@@ -43,7 +51,8 @@ interface Anim {
   wasGrounded: boolean;
   hits: number;
   flashUntil: number;
-  flashing: boolean;
+  /** What the body's emissive shows now: 0 its own, 1 white (hit flash), 2 zap violet. */
+  glow: number;
 }
 
 /**
@@ -95,6 +104,66 @@ export function ChickenGunModel() {
   );
 }
 
+/**
+ * The Zap-O-Matic: a retro ray gun with a bulbous chrome body, red rings and fins, a little glass
+ * dome and a glowing emitter tip, where the beam starts (entities/Beams.tsx GUN_TIP).
+ */
+export function RayGunModel() {
+  return (
+    <group>
+      <mesh position={[0, 0.02, 0.03]} scale={[0.75, 0.75, 1.3]} castShadow>
+        <sphereGeometry args={[0.12, 16, 12]} />
+        <Toon color="#d8dee6" />
+      </mesh>
+      <mesh position={[0, 0.02, -0.19]} rotation={[-Math.PI / 2, 0, 0]} castShadow>
+        <coneGeometry args={[0.065, 0.26, 14]} />
+        <Toon color="#d8dee6" />
+      </mesh>
+      {[0.075, 0.062, 0.05].map((r, i) => (
+        <mesh key={r} position={[0, 0.02, -0.1 - i * 0.07]}>
+          <torusGeometry args={[r, 0.014, 8, 20]} />
+          <Toon color="#e8433a" />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.02, -0.33]}>
+        <sphereGeometry args={[0.032, 10, 8]} />
+        <Toon color="#e4c4ff" emissive="#b45cff" emissiveIntensity={2.5} />
+      </mesh>
+      <mesh position={[0, 0.11, 0]}>
+        <sphereGeometry args={[0.045, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        <Toon color="#9be7ff" />
+      </mesh>
+      {/* Fins: one on top, two swept out at the back. */}
+      <mesh position={[0, 0.12, 0.13]} rotation={[0.5, 0, 0]} castShadow>
+        <boxGeometry args={[0.015, 0.1, 0.12]} />
+        <Toon color="#e8433a" />
+      </mesh>
+      {[-1, 1].map((side) => (
+        <mesh key={side} position={[side * 0.1, -0.01, 0.14]} rotation={[0, 0, side * 0.5]}>
+          <boxGeometry args={[0.1, 0.015, 0.11]} />
+          <Toon color="#e8433a" />
+        </mesh>
+      ))}
+      <mesh position={[0, -0.13, 0.08]} rotation={[0.3, 0, 0]} castShadow>
+        <boxGeometry args={[0.06, 0.17, 0.07]} />
+        <Toon color="#3b4252" />
+      </mesh>
+    </group>
+  );
+}
+
+/** The gun in a player's hand for their loadout; the Blaster for anything unknown. */
+function GunModel({ weapon }: { weapon: string }) {
+  if (weapon === 'chickenGun') return <ChickenGunModel />;
+  if (weapon === 'rayGun') return <RayGunModel />;
+  return (
+    <>
+      <mesh geometry={gun} material={gunMaterial} castShadow />
+      <mesh geometry={gunBarrel} material={barrelMaterial} position={[0, 0.02, -0.38]} />
+    </>
+  );
+}
+
 function Avatar({ entry }: { entry: RosterEntry }) {
   const group = useRef<THREE.Group>(null);
   const pose = useRef<THREE.Group>(null);
@@ -117,7 +186,7 @@ function Avatar({ entry }: { entry: RosterEntry }) {
     wasGrounded: true,
     hits: -1,
     flashUntil: 0,
-    flashing: false,
+    glow: 0,
   });
   const materials = useRef<FlashMaterial[]>([]);
   const bases = useMemo(() => new Map<FlashMaterial, THREE.Color>(), []);
@@ -184,8 +253,11 @@ function Avatar({ entry }: { entry: RosterEntry }) {
     a.tuck = approach(a.tuck, air ? 1 : 0, 10, dt);
 
     const bob = running ? Math.abs(Math.sin(a.stride)) * 0.06 * swing : 0;
-    body.position.y = bob - a.drop;
-    body.rotation.set(a.lean, 0, a.roll);
+    // Zapped by a ray gun: a cartoon electrocution, the whole body jittering and twitching.
+    const zapped = isZapped(entry.id);
+    const jitter = (amount: number) => (zapped ? (Math.random() - 0.5) * 2 * amount : 0);
+    body.position.set(jitter(ZAP_JITTER), bob - a.drop + jitter(ZAP_JITTER), jitter(ZAP_JITTER));
+    body.rotation.set(a.lean + jitter(ZAP_TWITCH), jitter(ZAP_TWITCH), a.roll + jitter(ZAP_TWITCH));
     body.scale.set(1 + (1 - a.squash) * 0.6, a.squash, 1 + (1 - a.squash) * 0.6);
 
     const s = Math.sin(a.stride);
@@ -209,15 +281,15 @@ function Avatar({ entry }: { entry: RosterEntry }) {
       else rig.spin.current.rotation.z = Math.sin(now() * 7 + speed) * (0.1 + Math.min(0.3, speed * 0.03));
     }
 
-    // Hit flash: everything glows white briefly.
+    // Hit flash: everything glows white briefly. Zapped: flicker violet and white instead.
     if (a.hits !== p.hits) {
       if (a.hits >= 0) a.flashUntil = now() + HIT_FLASH_S;
       a.hits = p.hits;
     }
-    const flashing = now() < a.flashUntil;
-    if (flashing !== a.flashing) {
-      a.flashing = flashing;
-      for (const m of materials.current) m.emissive.copy(flashing ? FLASH : (bases.get(m) ?? FLASH));
+    const glow = zapped ? (Math.floor(now() * ZAP_FLICKER_HZ) % 2 === 0 ? 2 : 1) : now() < a.flashUntil ? 1 : 0;
+    if (glow !== a.glow) {
+      a.glow = glow;
+      for (const m of materials.current) m.emissive.copy(glow === 2 ? ZAP : glow === 1 ? FLASH : (bases.get(m) ?? FLASH));
     }
   });
 
@@ -229,15 +301,7 @@ function Avatar({ entry }: { entry: RosterEntry }) {
       {/* The gun sits where shots start (MUZZLE_OFFSET), whatever the character, and stays
           level while the body leans: it is outside the posed group. */}
       <group ref={gunRef} position={[MUZZLE_OFFSET[0], MUZZLE_OFFSET[1] - 0.08, -0.3]}>
-        {entry.weapon === 'chickenGun' ? (
-          <ChickenGunModel />
-        ) : (
-          <>
-            <mesh geometry={gun} material={gunMaterial} castShadow>
-            </mesh>
-            <mesh geometry={gunBarrel} material={barrelMaterial} position={[0, 0.02, -0.38]} />
-          </>
-        )}
+        <GunModel weapon={entry.weapon} />
       </group>
     </group>
   );
