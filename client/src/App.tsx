@@ -3,12 +3,17 @@ import { Canvas, useThree } from '@react-three/fiber';
 import { StatsGl } from '@react-three/drei';
 import { Leva, useControls } from 'leva';
 import { Arena } from './scene/Arena';
+import { Lighting } from './scene/Lighting';
+import { Sky } from './scene/Sky';
+import { Nature } from './scene/Nature';
+import { Post } from './scene/Post';
 import { CameraRig } from './scene/CameraRig';
 import { Placement } from './scene/Placement';
 import { Avatars } from './entities/player/Avatars';
 import { FightControls } from './entities/player/FightControls';
 import { Traps } from './entities/traps/Traps';
 import { Tracers } from './entities/Tracers';
+import { Eggs } from './entities/Eggs';
 import { Hud } from './ui/Hud';
 import { NetDriver } from './net/NetDriver';
 import { initSim } from './net/connection';
@@ -48,12 +53,17 @@ export function App() {
         <CameraRig />
         <FightControls />
         <Suspense fallback={null}>
+          <Lighting />
+          <Sky />
           <Arena />
+          <Nature />
           <Traps />
           <Avatars />
           <Placement />
           <Tracers />
+          <Eggs />
         </Suspense>
+        <Post />
         {dev && stats && <StatsGl className="stats-gl" />}
       </Canvas>
       <Hud />

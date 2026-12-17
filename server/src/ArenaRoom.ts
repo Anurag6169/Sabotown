@@ -80,6 +80,10 @@ export class ArenaRoom extends Room<{ state: ArenaState; input: MoveInput }> {
     this.match = new Match(this.state, this.sim, {
       feed: (text) => this.broadcast('feed', { text }),
       shot: (by, from, to) => this.broadcast('shot', { by, from: [from.x, from.y, from.z], to: [to.x, to.y, to.z] }),
+      projectile: (p) =>
+        this.broadcast('egg', { id: p.id, by: p.ownerId, w: p.weaponId, p: [p.x, p.y, p.z], v: [p.vx, p.vy, p.vz] }),
+      splat: (p, hit) =>
+        this.broadcast('splat', { id: p.id, by: p.ownerId, p: [hit.x, hit.y, hit.z], n: [hit.nx, hit.ny, hit.nz], hit: hit.playerId ?? '' }),
       seenPosition: (shooter: string, target: Player, out: Vec3Like) => {
         // Rewind only on a fresh stamp: a client that stopped sending inputs has a stale view.
         const last = this.lastInputAt.get(shooter) ?? -1;
@@ -117,6 +121,10 @@ export class ArenaRoom extends Room<{ state: ArenaState; input: MoveInput }> {
       }),
     );
     this.onMessage('reload', (client) => this.match.reload(client.sessionId));
+    this.onMessage('loadout', (client, msg: { weapon?: unknown }) => {
+      const why = this.match.setWeapon(client.sessionId, msg?.weapon);
+      if (why) client.send('error', { text: why });
+    });
     this.onMessage('customize', (client, msg: { character?: unknown; hat?: unknown }) => {
       const why = this.match.customize(client.sessionId, msg?.character, msg?.hat);
       if (why) client.send('error', { text: why });

@@ -3,6 +3,7 @@ import { Callbacks, Client, Predict, type InputHandle, type Reconciler, type Roo
 import { MOVE_STATE_FIELDS, PHYSICS_STEP, createSimWorld, stepMove, syncTraps, type MoveCommand, type MoveState, type SimWorld } from '@sabotown/shared';
 import { initialMatch, useGame } from '../stores/game';
 import { spawnRemoteTracer } from '../entities/Tracers';
+import { clearEggs, onEggMessage, onSplatMessage } from '../entities/Eggs';
 import { mirrorState, resetMirror } from './mirror';
 import type { NetPlayer, NetState } from './types';
 
@@ -90,6 +91,8 @@ function attach(room: Room): void {
   });
   room.onMessage('feed', (m: { text: string }) => useGame.getState().pushFeed(m.text));
   room.onMessage('error', (m: { text: string }) => useGame.getState().pushFeed(m.text));
+  room.onMessage('egg', (m: Parameters<typeof onEggMessage>[0]) => onEggMessage(m, room.sessionId));
+  room.onMessage('splat', (m: Parameters<typeof onSplatMessage>[0]) => onSplatMessage(m, room.sessionId));
   room.onMessage('shot', (m: { by: string; from: [number, number, number]; to: [number, number, number] }) => {
     if (m.by !== room.sessionId) spawnRemoteTracer(m.from, m.to);
   });
@@ -105,6 +108,7 @@ function detach(): void {
   for (const c of net.cleanups) c();
   net.cleanups = [];
   net.predict?.dispose();
+  clearEggs();
   net.room = null;
   net.predict = null;
   net.input = null;

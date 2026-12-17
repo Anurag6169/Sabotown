@@ -8,7 +8,7 @@ import { input } from '../../systems/input';
 import { now } from '../../systems/time';
 import { useGame, type RosterEntry } from '../../stores/game';
 import { CharacterModel, type Rig } from './models';
-import { Ink, toonGradient } from '../../scene/toon';
+import { Toon, toonGradient } from '../../scene/toon';
 
 // Every player's body, drawn from the server state: the local one from its reconciler
 // (predicted), the others from Predict's interpolation. Pure visuals; no physics here.
@@ -44,6 +44,55 @@ interface Anim {
   hits: number;
   flashUntil: number;
   flashing: boolean;
+}
+
+/**
+ * The Clucker: a rubber chicken held by a pistol grip, beak forward. Eggs come out of the beak
+ * (the muzzle point is the same for every gun).
+ */
+export function ChickenGunModel() {
+  return (
+    <group>
+      <mesh scale={[0.75, 0.8, 1.25]} castShadow>
+        <sphereGeometry args={[0.14, 14, 10]} />
+        <Toon color="#ffe066" />
+      </mesh>
+      <mesh position={[0, 0.1, -0.2]} castShadow>
+        <sphereGeometry args={[0.085, 12, 10]} />
+        <Toon color="#ffe066" />
+      </mesh>
+      {/* Floppy comb, wide-open beak, startled eyes. */}
+      <mesh position={[0, 0.19, -0.2]} scale={[0.5, 1, 1.4]}>
+        <sphereGeometry args={[0.05, 8, 6]} />
+        <Toon color="#e8433a" />
+      </mesh>
+      <mesh position={[0, 0.1, -0.31]} rotation={[-Math.PI / 2, 0, 0]}>
+        <coneGeometry args={[0.045, 0.09, 8]} />
+        <Toon color="#ff8c1a" />
+      </mesh>
+      <mesh position={[-0.05, 0.13, -0.26]}>
+        <sphereGeometry args={[0.018, 6, 6]} />
+        <meshBasicMaterial color="#15161c" />
+      </mesh>
+      <mesh position={[0.05, 0.13, -0.26]}>
+        <sphereGeometry args={[0.018, 6, 6]} />
+        <meshBasicMaterial color="#15161c" />
+      </mesh>
+      {/* Grip and limp little feet. */}
+      <mesh position={[0, -0.14, 0.06]} rotation={[0.3, 0, 0]} castShadow>
+        <boxGeometry args={[0.07, 0.18, 0.08]} />
+        <Toon color="#6b4a2b" />
+      </mesh>
+      <mesh position={[-0.04, -0.12, 0.17]} rotation={[0.9, 0, 0]}>
+        <cylinderGeometry args={[0.01, 0.01, 0.12, 5]} />
+        <Toon color="#ff8c1a" />
+      </mesh>
+      <mesh position={[0.04, -0.12, 0.17]} rotation={[0.7, 0, 0]}>
+        <cylinderGeometry args={[0.01, 0.01, 0.12, 5]} />
+        <Toon color="#ff8c1a" />
+      </mesh>
+    </group>
+  );
 }
 
 function Avatar({ entry }: { entry: RosterEntry }) {
@@ -180,10 +229,15 @@ function Avatar({ entry }: { entry: RosterEntry }) {
       {/* The gun sits where shots start (MUZZLE_OFFSET), whatever the character, and stays
           level while the body leans: it is outside the posed group. */}
       <group ref={gunRef} position={[MUZZLE_OFFSET[0], MUZZLE_OFFSET[1] - 0.08, -0.3]}>
-        <mesh geometry={gun} material={gunMaterial} castShadow>
-          <Ink />
-        </mesh>
-        <mesh geometry={gunBarrel} material={barrelMaterial} position={[0, 0.02, -0.38]} />
+        {entry.weapon === 'chickenGun' ? (
+          <ChickenGunModel />
+        ) : (
+          <>
+            <mesh geometry={gun} material={gunMaterial} castShadow>
+            </mesh>
+            <mesh geometry={gunBarrel} material={barrelMaterial} position={[0, 0.02, -0.38]} />
+          </>
+        )}
       </group>
     </group>
   );

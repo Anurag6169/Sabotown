@@ -3,11 +3,14 @@ import { EYE_HEIGHT, type ItemId } from '@sabotown/shared';
 import { CAMERA_OFFSET } from '../config';
 import { input } from '../systems/input';
 import { net, send } from '../net/connection';
+import { renderedPosition } from '../entities/player/Avatars';
 import { useGame, type ConnStatus, type CrateSlot, type MatchPhase, type NetItem, type RosterEntry } from '../stores/game';
 
 // Everything is drawn in one WebGL canvas, so tests read game state from here (playtest skill).
 // The dev helpers ask the server to set up a situation (skip a timer, put a trap somewhere);
 // the server accepts them only when it runs with SABOTOWN_DEV=1. Dev builds only.
+
+const _seen = new THREE.Vector3();
 
 /** Per-frame values written by systems. Mutated in place, never React state. */
 export const debugView = {
@@ -31,7 +34,19 @@ export interface SabotownTestState {
   roster: RosterEntry[];
   winner: string | null;
   /** The local player as drawn (predicted), plus HUD values. */
-  player: { x: number; y: number; z: number; grounded: boolean; hp: number; alive: boolean; ammo: number; reloading: boolean };
+  player: {
+    x: number;
+    y: number;
+    z: number;
+    grounded: boolean;
+    hp: number;
+    alive: boolean;
+    ammo: number;
+    reloading: boolean;
+    weapon: string;
+    /** An egg struck the local player at least once (yolk on screen). */
+    yolked: boolean;
+  };
   /** Every player's latest server state. */
   players: {
     id: string;
@@ -45,6 +60,8 @@ export interface SabotownTestState {
     mode: number;
     character: string;
     hat: string;
+    /** Where this page draws them right now (others are drawn a little in the past), or null. */
+    seen: { x: number; y: number; z: number } | null;
   }[];
   feed: string[];
   drawCalls: number;
@@ -89,6 +106,7 @@ export function installTestHook(): void {
           mode: p.mode,
           character: p.character,
           hat: p.hat,
+          seen: renderedPosition(id, _seen) && { x: _seen.x, y: _seen.y, z: _seen.z },
         });
       return {
         ready: g.ready,
@@ -104,7 +122,15 @@ export function installTestHook(): void {
         items: g.items,
         roster: g.roster,
         winner: g.winner,
-        player: { ...debugView.player, hp: g.hp, alive: g.alive, ammo: g.ammo, reloading: g.reloading },
+        player: {
+          ...debugView.player,
+          hp: g.hp,
+          alive: g.alive,
+          ammo: g.ammo,
+          reloading: g.reloading,
+          weapon: g.weapon,
+          yolked: g.yolkedAt > 0,
+        },
         players,
         feed: g.feed.map((f) => f.text),
         drawCalls: debugView.renderer?.info.render.calls ?? 0,

@@ -2,12 +2,13 @@ import { useMemo } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
-  BLASTER_FIRE_RATE,
-  BLASTER_MAGAZINE,
-  BLASTER_RANGE,
   EYE_HEIGHT,
   MoveMode,
+  WEAPONS,
+  aimPoint,
   castSolid,
+  lobVelocity,
+  weaponOf,
   horizontalSpeed,
   muzzleOf,
   resolveShot,
@@ -28,6 +29,7 @@ import { now } from '../../systems/time';
 import { useGame } from '../../stores/game';
 import { debugView } from '../../debug/testHook';
 import { spawnTracer } from '../Tracers';
+import { launchLocalEgg } from '../Eggs';
 import { renderedPosition } from './Avatars';
 
 // The local player's fight controls: over-the-shoulder camera, firing and reloading.
@@ -39,6 +41,8 @@ const _eye = new THREE.Vector3();
 const _camDir = new THREE.Vector3();
 const _look = new THREE.Vector3();
 const _muzzle = { x: 0, y: 0, z: 0 };
+const _aim = { x: 0, y: 0, z: 0 };
+const _vel = { x: 0, y: 0, z: 0 };
 const _other = new THREE.Vector3();
 const _euler = new THREE.Euler(0, 0, 0, 'YXZ');
 const targets: ShotTarget[] = [];
@@ -55,6 +59,10 @@ export function FightControls() {
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.1);
+    // Read the tap every frame, before any early return, so a stale click never fires later.
+    // On a slow frame a quick click can start and end between two frames; it still fires once.
+    const trigger = input.fireHeld || input.fireTapped;
+    input.fireTapped = false;
     const game = useGame.getState();
     const me = net.myPlayer;
     if (!me || !renderedPosition(game.myId, _pos)) return;
@@ -62,6 +70,13 @@ export function FightControls() {
     debugView.player.y = _pos.y;
     debugView.player.z = _pos.z;
     debugView.player.grounded = me.grounded;
+
+    // Keys 1–9 pick a gun whenever a swap is allowed (not alive mid-fight; the server checks).
+    if (input.weaponKeyQueued) {
+      const w = WEAPONS[input.weaponKeyQueued - 1];
+      if (w && w.id !== game.weapon && !(game.phase === 'fight' && me.alive)) send('loadout', { weapon: w.id });
+      input.weaponKeyQueued = 0;
+    }
 
     // Outside fights, or while dead, the build camera (scene/CameraRig) owns the camera.
     if (game.phase !== 'fight' || !me.alive) return;
@@ -95,12 +110,13 @@ export function FightControls() {
     camera.updateMatrixWorld();
 
     // Reload: R, or automatically when empty (the server does the same).
-    if (input.reloadQueued && !game.reloading && game.ammo < BLASTER_MAGAZINE) send('reload');
+    const weapon = weaponOf(game.weapon);
+    if (input.reloadQueued && !game.reloading && game.ammo < weapon.magazine) send('reload');
     input.reloadQueued = false;
 
     // Fire. The server checks rate and ammo again; this only paces what we send.
-    const canFire = input.fireHeld && game.locked && !game.reloading;
-    const shots = shotsDue(fire, now(), canFire, 1 / BLASTER_FIRE_RATE, game.ammo);
+    const canFire = trigger && game.locked && !game.reloading;
+    const shots = shotsDue(fire, now(), canFire, 1 / weapon.fireRate, game.ammo);
     if (shots === 0) return;
     camera.getWorldDirection(_look);
     for (let i = 0; i < shots; i++) {
@@ -112,7 +128,17 @@ export function FightControls() {
       if (id === game.myId || !net.players.get(id)?.alive || !renderedPosition(id, _other)) continue;
       targets.push({ id, x: _other.x, y: _other.y, z: _other.z });
     }
-    const shot = resolveShot(net.sim, game.myId, camera.position, _look, muzzleOf(_pos, input.yaw, _muzzle), BLASTER_RANGE, targets);
+    muzzleOf(_pos, input.yaw, _muzzle);
+    if (weapon.kind === 'projectile') {
+      // Our own egg flies at once; the server's launch message claims it (entities/Eggs.tsx).
+      aimPoint(net.sim, game.myId, camera.position, _look, weapon.aimRange, targets, _aim);
+      lobVelocity(_muzzle, _aim, weapon.speed, weapon.gravity, _vel);
+      for (let i = 0; i < shots; i++) {
+        launchLocalEgg(game.myId, game.weapon, [_muzzle.x, _muzzle.y, _muzzle.z], [_vel.x, _vel.y, _vel.z]);
+      }
+      return;
+    }
+    const shot = resolveShot(net.sim, game.myId, camera.position, _look, _muzzle, weapon.range, targets);
     if (shot) spawnTracer(_muzzle, shot.end);
   });
 

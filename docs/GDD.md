@@ -1,6 +1,6 @@
 # Sabotown — Game Design Document
 
-**Version:** 0.6 · **Updated:** 2026-12-17 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log) · [Architecture](ARCHITECTURE.md)
+**Version:** 0.8 · **Updated:** 2026-12-17 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log) · [Architecture](ARCHITECTURE.md)
 
 ## Summary
 A browser 3D party shooter for 2–4 friends. Every round each player grabs an item from a crate, places it in the arena, then everyone fights in the arena they just booby-trapped. Traps stay for the whole match, so the arena gets more ridiculous every round. First to 15 points wins; most points come from kills, and the best ones come from your own trap.
@@ -44,7 +44,8 @@ pick an item → place it → fight through everyone's traps → score → arena
 | Audio | idea | MVP | Silly SFX for shots, hits, explosions and deaths | — |
 | Ragdolls | idea | later | Physics ragdoll on death | — |
 | Characters | in progress | MVP | 6 silly toybox characters + 6 hats picked in the lobby; looks only, same hitbox | [design](features/characters/design.md) |
-| Wacky weapons | idea | later | Chicken gun that shoots eggs, ray guns, futuristic and plain weird guns | — |
+| Wacky weapons | in progress | MVP | Loadout of silly guns: Blaster and the Clucker (chicken gun lobbing eggs) so far; ray guns, futuristic and weird guns next | [design](features/weapons/design.md) |
+| Art direction | in progress | MVP | Painterly open-air look: soft shading, big sky, warm sun, blue haze, wind-swept grass, cliffs and hills beyond the arena | [design](features/art/design.md) |
 | Game modes | idea | later | More modes beyond arena brawl | — |
 | More content | idea | later | More arenas, weapons and traps | — |
 
@@ -68,6 +69,9 @@ pick an item → place it → fight through everyone's traps → score → arena
 | D-009 | 2026-12-17 | Titanfall 2-style movement (slides, wall-runs, double jump) with gravity 20, in the shared server-authoritative step | keep walk-and-jump; client-side movement for responsiveness | user's request; movement skill makes fights fun before new weapons; keeping it in the shared step keeps prediction and server authority (D-006) | [movement](features/movement/design.md) |
 | D-010 | 2026-12-17 | Art style "toybox": characters and hats built from primitives in code, saturated flat colours, one player-colour piece each | Kenney/Quaternius model packs; custom Blender models | no asset pipeline needed yet, every look is easy to tweak, and it stays original; can be swapped for models once the user picks a style | [characters](features/characters/design.md) |
 | D-011 | 2026-12-17 | Cel-shaded graphics: one three-band toon gradient on every surface plus dark pixel-width ink outlines (drei `Outlines`); keeps D-010's primitive characters | smooth toybox plastic; post-process edge-detect outlines | user's choice; per-mesh outlines need no post-processing pass and stay crisp at any distance | [characters](features/characters/design.md) |
+| D-012 | 2026-12-17 | Players choose a gun loadout (lobby, between rounds, or while dead) | placeable gun pedestals; guns as crate picks instead of a trap; random gun each spawn | user's choice | [weapons](features/weapons/design.md) |
+| D-013 | 2026-12-17 | Projectiles are simulated on the server and announced by launch and impact messages; clients fly their own copy with the shared step | sync every projectile in the room state | eggs fly a predictable arc, so two messages per egg replace 30 patches a second; same step on both sides keeps the drawn egg on the server's path | [weapons](features/weapons/implementation.md) |
+| D-014 | 2026-12-17 | Painterly open-air look (the feel of Breath of the Wild, all content original) replaces D-011's hard cel shading: soft toon gradient plus rim light, no ink outlines, gradient sky, blue distance haze, instanced wind grass, landscape beyond the arena, bloom and warm grade on High | keep cel shading; realistic PBR | user's choice; soft light and haze make the arena feel like a place, and danger colours still pop against greens and stone | [art](features/art/design.md), [characters](features/characters/design.md) |
 
 ## Open questions
 - **Assumptions to confirm:** third-person fight camera; overhead placing camera; traps hurt their owner; every number marked `[ASSUMPTION]` in the feature notes.
@@ -78,6 +82,8 @@ pick an item → place it → fight through everyone's traps → score → arena
   - *Bundle size:* Rapier 0.21's compat build inlines its WASM; the client bundle is 5.9 MB (2.1 MB gzipped).
 
 ## Change log
+**0.8 (2026-12-17):** [art direction](features/art/design.md) in progress: painterly open-air look replaces cel shading (D-014).
+**0.7 (2026-12-17):** [wacky weapons](features/weapons/design.md) in progress: loadouts and the Clucker chicken gun; D-012, D-013 logged.
 **0.6 (2026-12-17):** cel-shaded graphics chosen by the user (D-011): toon shading and ink outlines on everything.
 **0.5 (2026-12-17):** [movement](features/movement/design.md) and [characters](features/characters/design.md) in progress; wall-run walls and towers added to the arena; bounce pad and mine lift raised for gravity 20; weapons and game modes listed as ideas; D-009, D-010 logged.
 **0.1 (2026-12-17):** first draft; round flow, traps and combat designed.

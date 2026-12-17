@@ -8,8 +8,12 @@ export const input = {
   yaw: 0,
   pitch: -0.15,
   fireHeld: false,
+  /** Left click since the last frame: a tap shorter than one frame still fires once. */
+  fireTapped: false,
   jumpQueued: false,
   reloadQueued: false,
+  /** Digit key pressed (1-9) since last read, or 0: picks a gun while allowed. */
+  weaponKeyQueued: 0,
   locked: false,
   isDown: (code: string): boolean => keys.has(code),
 };
@@ -29,11 +33,13 @@ export function attachInput(
     keys.add(e.code);
     if (e.code === 'Space' && !e.repeat) input.jumpQueued = true;
     if (e.code === 'KeyR' && !e.repeat) input.reloadQueued = true;
+    if (/^Digit[1-9]$/.test(e.code) && !e.repeat) input.weaponKeyQueued = Number(e.code.slice(5));
   };
   const onKeyUp = (e: KeyboardEvent) => keys.delete(e.code);
   const onBlur = () => {
     keys.clear();
     input.fireHeld = false;
+    input.fireTapped = false;
   };
   const onClick = () => {
     if (canLock() && document.pointerLockElement !== canvas) {
@@ -44,7 +50,10 @@ export function attachInput(
   // Ask the document, not `input.locked`: pointerlockchange can arrive after the first mousedown.
   const isLocked = () => document.pointerLockElement === canvas;
   const onMouseDown = (e: MouseEvent) => {
-    if (isLocked() && e.button === 0) input.fireHeld = true;
+    if (isLocked() && e.button === 0) {
+      input.fireHeld = true;
+      input.fireTapped = true;
+    }
   };
   const onMouseUp = (e: MouseEvent) => {
     if (e.button === 0) input.fireHeld = false;
@@ -56,7 +65,10 @@ export function attachInput(
   };
   const onPointerLockChange = () => {
     input.locked = document.pointerLockElement === canvas;
-    if (!input.locked) input.fireHeld = false;
+    if (!input.locked) {
+      input.fireHeld = false;
+      input.fireTapped = false;
+    }
     onLockChange(input.locked);
   };
 

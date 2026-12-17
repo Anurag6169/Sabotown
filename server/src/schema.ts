@@ -38,6 +38,8 @@ export const Player = schema(
     /** Looks only (shared/src/characters.ts): a CharacterId and a HatId. */
     character: t.string(),
     hat: t.string(),
+    /** Loadout (shared/src/weapons.ts WeaponId). */
+    weapon: t.string(),
     hp: t.int16(),
     alive: t.boolean(),
     ammo: t.uint8(),

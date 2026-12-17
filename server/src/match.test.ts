@@ -3,6 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   BLASTER_DAMAGE_BODY,
   BLASTER_MAGAZINE,
+  CHICKEN_GUN,
   FIGHT_S,
   LANDMINE,
   PHYSICS_STEP,
@@ -15,6 +16,7 @@ import {
   SPINNING_BLADE,
   WIN_SCORE,
   createSimWorld,
+  type ProjectileHit,
   type SimWorld,
 } from '@sabotown/shared';
 import { Match } from './match';
@@ -23,6 +25,8 @@ import { ArenaState } from './schema';
 let sim: SimWorld;
 let feed: string[];
 let shots: number;
+let eggs = 0;
+let splats: ProjectileHit[] = [];
 let m: Match;
 
 beforeAll(async () => {
@@ -33,9 +37,13 @@ beforeEach(() => {
   sim = createSimWorld(RAPIER);
   feed = [];
   shots = 0;
+  eggs = 0;
+  splats = [];
   m = new Match(new ArenaState(), sim, {
     feed: (t) => feed.push(t),
     shot: () => void shots++,
+    projectile: () => void eggs++,
+    splat: (_p, hit) => void splats.push(hit),
     seenPosition: (_s, t, out) => Object.assign(out, { x: t.x, y: t.y, z: t.z }),
   });
   m.addPlayer('a', 'Ann');
@@ -189,6 +197,50 @@ describe('combat', () => {
     run(RESPAWN_DELAY_S + 0.1);
     expect(p('b').alive).toBe(true);
     expect(p('b').hp).toBe(PLAYER_HP);
+  });
+
+  it('a loadout can change between rounds and while dead, not while alive in a fight', () => {
+    expect(p('a').weapon).toBe('blaster');
+    expect(m.setWeapon('a', 'chickenGun')).toBeNull();
+    expect(p('a').ammo).toBe(CHICKEN_GUN.magazine);
+    expect(m.setWeapon('a', 'bfg9000')).toMatch(/Unknown/);
+    faceOff();
+    expect(m.setWeapon('a', 'blaster')).toMatch(/between rounds/);
+    expect(p('a').weapon).toBe('chickenGun');
+    p('a').hp = 1;
+    m.damage('a', 5, { by: 'b', kind: 'weapon' });
+    expect(m.setWeapon('a', 'blaster')).toBeNull();
+    run(RESPAWN_DELAY_S + 0.1);
+    expect(p('a').ammo).toBe(BLASTER_MAGAZINE);
+  });
+
+  it('the chicken gun lobs an egg that flies, hits for direct damage and splashes', () => {
+    m.setWeapon('a', 'chickenGun');
+    faceOff();
+    expect(m.shoot('a', shotAtB)).toBe(true);
+    expect(eggs).toBe(1);
+    expect(p('b').hp).toBe(PLAYER_HP); // not instant: the egg is in the air
+    run(0.6);
+    expect(splats).toHaveLength(1);
+    expect(splats[0]!.playerId).toBe('b');
+    expect(p('b').hp).toBe(PLAYER_HP - CHICKEN_GUN.damageDirect);
+    expect(p('b').kz).toBeLessThan(0);
+    expect(p('a').ammo).toBe(CHICKEN_GUN.magazine - 1);
+  });
+
+  it('an egg on the floor beside a player splashes them, and the kill is an egging', () => {
+    m.setWeapon('a', 'chickenGun');
+    faceOff();
+    p('b').hp = 10;
+    // Aim at the floor 1 m in front of Bob.
+    const floor = { x: 10, y: 0, z: -7 };
+    const cam = { x: 10, y: 1.5, z: 2 };
+    const d = Math.hypot(floor.x - cam.x, floor.y - cam.y, floor.z - cam.z);
+    m.shoot('a', { cx: cam.x, cy: cam.y, cz: cam.z, dx: (floor.x - cam.x) / d, dy: (floor.y - cam.y) / d, dz: (floor.z - cam.z) / d });
+    run(0.6);
+    expect(splats[0]?.playerId).toBeNull();
+    expect(p('b').alive).toBe(false);
+    expect(feed.at(-1)).toBe('Ann egged Bob');
   });
 
   it('falling off with no recent hit is no one\'s kill', () => {

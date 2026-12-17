@@ -6,6 +6,7 @@ import {
   type CharacterId,
   type HatId,
   type ItemId,
+  type WeaponId,
   type Phase,
   type PlacedItem,
 } from '@sabotown/shared';
@@ -42,6 +43,7 @@ export interface RosterEntry {
   color: string;
   character: CharacterId;
   hat: HatId;
+  weapon: WeaponId;
   score: number;
   roundPoints: number;
   holding: ItemId | null;
@@ -72,6 +74,10 @@ interface GameState {
   alive: boolean;
   ammo: number;
   reloading: boolean;
+  /** The local player's gun. */
+  weapon: WeaponId;
+  /** When an egg last struck the local player (time() seconds), for the yolk on screen. */
+  yolkedAt: number;
   feed: FeedEntry[];
 
   set: (partial: Partial<GameState>) => void;
@@ -95,6 +101,8 @@ export const initialMatch = {
   alive: true,
   ammo: BLASTER_MAGAZINE,
   reloading: false,
+  weapon: 'blaster' as WeaponId,
+  yolkedAt: 0,
   feed: [] as FeedEntry[],
 };
 

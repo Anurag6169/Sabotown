@@ -1,6 +1,6 @@
 import { forwardRef } from 'react';
 import type * as THREE from 'three';
-import { Ink, Toon } from '../../scene/toon';
+import { Toon } from '../../scene/toon';
 import { BOUNCE_PAD, LANDMINE, SPINNING_BLADE, footprint, type ItemId, type Rotation } from '@sabotown/shared';
 
 // Trap meshes, shared by placed traps and the placement ghost (visual-style: danger colours,
@@ -31,7 +31,6 @@ export const LandmineModel = forwardRef<THREE.Group, { ghost?: Ghost }>(function
       <mesh position-y={0.06} castShadow={!ghost}>
         <cylinderGeometry args={[0.42, 0.48, 0.12, 20]} />
         <Mat color="#d9412b" ghost={ghost} />
-        {!ghost && <Ink />}
       </mesh>
       <mesh position-y={0.14}>
         <sphereGeometry args={[0.09, 12, 8]} />
@@ -48,7 +47,6 @@ export function BladePost({ ghost }: { ghost?: Ghost }) {
     <mesh position-y={(SPINNING_BLADE.height + 0.2) / 2} castShadow={!ghost}>
       <cylinderGeometry args={[SPINNING_BLADE.postRadius, SPINNING_BLADE.postRadius * 1.3, SPINNING_BLADE.height + 0.2, 16]} />
       <Mat color="#5b6270" ghost={ghost} />
-      {!ghost && <Ink />}
     </mesh>
   );
 }
@@ -60,7 +58,6 @@ export const BladeBar = forwardRef<THREE.Group, { ghost?: Ghost }>(function Blad
       <mesh castShadow={!ghost}>
         <boxGeometry args={[SPINNING_BLADE.radius * 2, 0.08, SPINNING_BLADE.halfThickness * 3.5]} />
         <Mat color="#ff5a36" ghost={ghost} />
-        {!ghost && <Ink />}
       </mesh>
       <mesh>
         <cylinderGeometry args={[0.32, 0.32, 0.14, 16]} />
@@ -77,7 +74,6 @@ export function BouncePadModel({ ghost, rot = 0 }: { ghost?: Ghost; rot?: Rotati
       <mesh position-y={BOUNCE_PAD.height / 2} castShadow={!ghost} receiveShadow>
         <boxGeometry args={[w, BOUNCE_PAD.height, d]} />
         <Mat color="#ffb020" ghost={ghost} />
-        {!ghost && <Ink />}
       </mesh>
       <mesh position-y={BOUNCE_PAD.height + 0.01}>
         <boxGeometry args={[w * 0.55, 0.02, d * 0.55]} />

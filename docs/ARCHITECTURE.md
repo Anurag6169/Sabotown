@@ -41,6 +41,7 @@ main.tsx → App ─┬─ <Canvas> ─ NetDriver, CameraRig, FightControls, Are
 | `shared/src/sim.ts` | movement world, trap colliders, rays, `resolveShot` | [netcode](features/netcode/implementation.md), combat, traps |
 | `shared/src/movement.ts` | `stepMove` (Titanfall-style movement), `MoveState` | [movement](features/movement/implementation.md), [netcode](features/netcode/implementation.md) |
 | `shared/src/characters.ts` | character and hat ids | [characters](features/characters/implementation.md) |
+| `shared/src/weapons.ts` | gun table, projectile flight and splash | [weapons](features/weapons/implementation.md) |
 | `shared/src/placement.ts` | placement rules, crate roll | traps, round flow |
 | `shared/src/trapLogic.ts` | trap hit tests on capsule positions, blade angle | traps |
 | `shared/src/scoring.ts` | death points, survival, match end | round flow, combat |

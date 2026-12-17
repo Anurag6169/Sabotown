@@ -27,7 +27,7 @@ async function openGame(browser: Browser, errors: string[]) {
   page.on('response', (r) => {
     if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`);
   });
-  await page.goto('/');
+  await page.goto('/?gfx=low'); // software WebGL: skip grass, clouds and post-processing
   await page.waitForFunction(() => window.__sabotown?.getState().ready === true, null, { timeout: 30_000 });
   return page;
 }
@@ -68,6 +68,10 @@ async function lockMouse(page: Page) {
   await page.locator('canvas[data-engine]').click();
   await waitFor(page, 'document.pointerLockElement !== null');
 }
+
+/** Waits until `page` draws the player called `name` within 0.3 m of (x, z): aim at what you see. */
+const seesAt = (page: Page, name: string, x: number, z: number) =>
+  waitFor(page, 's.players.some((q) => q.name === arg.name && q.seen && Math.hypot(q.seen.x - arg.x, q.seen.z - arg.z) < 0.3)', { name, x, z });
 
 const teleport = (page: Page, x: number, z: number, y = 1) =>
   page.evaluate(([px, py, pz]) => window.__sabotown!.teleport(px!, py!, pz!), [x, y, z]);
@@ -165,6 +169,7 @@ test('shots are decided by the server and hurt the friend', async ({ browser }) 
   await teleport(guest, 4, -4);
   await host.evaluate(() => window.__sabotown!.unprotect());
   await waitFor(host, 'Math.abs(s.player.z - 6) < 0.2 && s.player.grounded');
+  await seesAt(host, 'Gus', 4, -4);
   await lockMouse(host);
   await host.evaluate(() => window.__sabotown!.aimAt(4, 1.1, -4));
   await host.mouse.down();
@@ -241,5 +246,28 @@ test('sprinting then pressing C slides, on the server too', async ({ browser }) 
     .toBe(2);
   await host.keyboard.up('KeyC');
   await host.keyboard.up('KeyW');
+  expect(errors).toEqual([]);
+});
+
+test('the chicken gun lobs an egg that hits the friend and yolks their screen', async ({ browser }) => {
+  const errors: string[] = [];
+  const { host, guest } = await makeRoom(browser, errors);
+  await host.getByRole('group', { name: 'Gun' }).getByRole('button', { name: /The Clucker/ }).click();
+  await waitFor(host, "s.player.weapon === 'chickenGun'");
+  await startFight(host, guest);
+  await teleport(host, 4, 6);
+  await teleport(guest, 4, -4);
+  await host.evaluate(() => window.__sabotown!.unprotect());
+  await waitFor(host, 'Math.abs(s.player.z - 6) < 0.2 && s.player.grounded');
+  await seesAt(host, 'Gus', 4, -4);
+  await lockMouse(host);
+  await host.evaluate(() => window.__sabotown!.aimAt(4, 1.1, -4));
+  await host.mouse.down();
+  await host.waitForTimeout(150);
+  await host.mouse.up();
+
+  await waitFor(guest, 's.player.hp < 100');
+  await waitFor(guest, 's.player.yolked');
+  expect((await getState(host)).player.ammo).toBeLessThan(6);
   expect(errors).toEqual([]);
 });

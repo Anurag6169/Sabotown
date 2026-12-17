@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react';
+import { graphics, setGraphicsQuality } from '../systems/graphics';
 import {
-  BLASTER_MAGAZINE,
   CHARACTERS,
   HATS,
   ITEMS,
   MAX_PLAYERS,
   MIN_PLAYERS_TO_START,
   NAME_MAX_LENGTH,
+  WEAPONS,
   WIN_SCORE,
+  YOLK_S,
   isCharacterId,
   isHatId,
   type ItemId,
+  weaponOf,
 } from '@sabotown/shared';
 import { KILL_FEED_LIFETIME_S } from '../config';
 import { createRoom, joinRoom, leaveRoom, send } from '../net/connection';
@@ -62,6 +65,8 @@ export function Hud() {
       {phase === 'fight' && <FightHud />}
       {phase === 'score' && <RoundSummary />}
       {phase === 'matchOver' && <MatchOver />}
+      {(phase === 'pick' || phase === 'place' || phase === 'score') && <Loadout corner />}
+      <Yolk t={t} />
     </div>
   );
 }
@@ -139,9 +144,25 @@ function Connect() {
           {conn === 'connecting' && <p className="small">Connecting…</p>}
           {error && <p className="error">{error}</p>}
           <p className="small">WASD move · Space jump (twice to double jump) · C slide · run along walls · mouse aim · hold left click shoot · R reload · Esc frees the mouse</p>
+          <GraphicsPicker />
         </div>
       </div>
     </div>
+  );
+}
+
+/** Low / High graphics. Changing it reloads the page, so it only shows before joining a room. */
+function GraphicsPicker() {
+  const q = graphics.quality;
+  return (
+    <p className="small gfx" role="group" aria-label="Graphics">
+      Graphics{' '}
+      {(['high', 'low'] as const).map((v) => (
+        <button key={v} className={q === v ? 'picked' : ''} aria-pressed={q === v} onClick={() => q !== v && setGraphicsQuality(v)}>
+          {v === 'high' ? 'High' : 'Low'}
+        </button>
+      ))}
+    </p>
   );
 }
 
@@ -236,8 +257,34 @@ function DressingRoom() {
           </button>
         ))}
       </div>
+      <Loadout />
     </div>
   );
+}
+
+/** Choose your gun (weapons rule 1): in the lobby, between rounds, or with keys 1–9 while dead. */
+function Loadout({ corner = false }: { corner?: boolean }) {
+  const weapon = useGame((s) => s.weapon);
+  const info = weaponOf(weapon);
+  return (
+    <div className={corner ? 'loadout corner interactive' : 'loadout'}>
+      <div className="choices" role="group" aria-label="Gun">
+        {WEAPONS.map((w, i) => (
+          <button key={w.id} className={w.id === weapon ? 'chosen' : ''} onClick={() => send('loadout', { weapon: w.id })}>
+            {i + 1} · {w.name}
+          </button>
+        ))}
+      </div>
+      <p className="small blurb">{info.blurb}</p>
+    </div>
+  );
+}
+
+/** Egg on your face: yolk over the screen after a direct hit, dripping away. */
+function Yolk({ t }: { t: number }) {
+  const at = useGame((s) => s.yolkedAt);
+  if (!at || t - at > YOLK_S) return null;
+  return <div key={at} className="yolk" style={{ animationDuration: `${YOLK_S}s` }} />;
 }
 
 function PhaseBanner({ t }: { t: number }) {
@@ -325,6 +372,7 @@ function FightHud() {
   const alive = useGame((s) => s.alive);
   const ammo = useGame((s) => s.ammo);
   const reloading = useGame((s) => s.reloading);
+  const weapon = useGame((s) => s.weapon);
   return (
     <>
       {locked && alive && <div className="crosshair" />}
@@ -334,11 +382,16 @@ function FightHud() {
           {hp}
         </div>
         <div>
-          <small>AMMO</small>
-          {reloading ? 'Reloading…' : `${ammo} / ${BLASTER_MAGAZINE}`}
+          <small>{weaponOf(weapon).name.toUpperCase()}</small>
+          {reloading ? 'Reloading…' : `${ammo} / ${weaponOf(weapon).magazine}`}
         </div>
       </div>
-      {!alive && <div className="dead">Respawning…</div>}
+      {!alive && (
+        <div className="dead">
+          Respawning…
+          <div className="small">Change gun: {WEAPONS.map((w, i) => `${i + 1} ${w.name}`).join(' · ')}</div>
+        </div>
+      )}
       {alive && !locked && (
         <div className="overlay">
           <div>

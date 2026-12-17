@@ -6,7 +6,7 @@ Shooting during the fight phase ([movement](../movement/design.md) has its own n
 
 ## Rules
 1. Each player has **100 HP** and no regeneration. Health resets on respawn.
-2. **Blaster** (the only weapon): full-auto hitscan, fired from the camera's aim point out of the muzzle, so cover in front of the gun blocks the shot.
+2. **Blaster** (the default gun; others in [wacky weapons](../weapons/design.md)): full-auto hitscan, fired from the camera's aim point out of the muzzle, so cover in front of the gun blocks the shot.
 3. Each hit pushes the victim away from the shooter.
 4. Falling below the arena (y < −20 m) kills you.
 5. Death respawns you after **3 s** at the spawn point farthest from other players, with **1.5 s** spawn protection (no damage taken; ends early if you shoot).

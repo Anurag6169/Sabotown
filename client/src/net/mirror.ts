@@ -1,4 +1,4 @@
-import { defaultCharacter, isCharacterId, isHatId, type ItemId, type Rotation } from '@sabotown/shared';
+import { defaultCharacter, isCharacterId, isHatId, isWeaponId, type ItemId, type Rotation } from '@sabotown/shared';
 import { colorForSlot, useGame, type CrateSlot, type MatchPhase, type NetItem, type RosterEntry } from '../stores/game';
 import type { NetState } from './types';
 
@@ -17,6 +17,7 @@ export function mirrorState(state: NetState, myId: string): void {
       color: colorForSlot(p.slot),
       character: isCharacterId(p.character) ? p.character : defaultCharacter(p.slot),
       hat: isHatId(p.hat) ? p.hat : 'none',
+      weapon: isWeaponId(p.weapon) ? p.weapon : 'blaster',
       score: p.score,
       roundPoints: p.roundPoints,
       holding: (p.holding || null) as ItemId | null,
@@ -52,6 +53,7 @@ export function mirrorState(state: NetState, myId: string): void {
     alive: me?.alive ?? true,
     ammo: me?.ammo ?? 0,
     reloading: me?.reloading ?? false,
+    weapon: me && isWeaponId(me.weapon) ? me.weapon : 'blaster',
   };
   // Compare each part on its own so unchanged arrays keep their identity (no re-render).
   const changed: Record<string, unknown> = {};

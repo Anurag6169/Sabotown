@@ -1,10 +1,10 @@
 import type { ReactNode, RefObject } from 'react';
 import type * as THREE from 'three';
 import type { CharacterId, HatId } from '@sabotown/shared';
-import { Ink, Toon, toonGradient } from '../../scene/toon';
+import { Toon } from '../../scene/toon';
 
-// The characters' looks (docs/features/characters/design.md): cel-shaded toybox figures built
-// from primitives, no model files. Every character is the same 1.8 m capsule to the game; these
+// The characters' looks (docs/features/characters/design.md): toybox figures built from
+// primitives, painterly-shaded, no model files. Every character is the same 1.8 m capsule to the game; these
 // meshes are drawn around it. Origin = capsule centre, feet at y = -0.9, facing -Z.
 //
 // Each model places the rig's joints (legs, arms, head) where its body needs them;
@@ -28,13 +28,11 @@ interface ModelProps {
   hat: HatId;
 }
 
-/** Cel-shaded flat colour (scene/toon.tsx). */
+/** The game's painterly material (scene/toon.tsx). */
 function M({ c, e }: { c: string; e?: string }) {
   return <Toon color={c} emissive={e} />;
 }
 
-/** Pieces smaller than this get no outline: on pupils and spikes it just reads as a blot. */
-const INK_MIN_SIZE = 0.06;
 
 type V3 = [number, number, number];
 
@@ -43,7 +41,6 @@ function Ball({ r, c, p, s, e }: { r: number; c: string; p?: V3; s?: V3; e?: str
     <mesh position={p} scale={s} castShadow>
       <sphereGeometry args={[r, 16, 12]} />
       <M c={c} e={e} />
-      {r >= INK_MIN_SIZE && <Ink />}
     </mesh>
   );
 }
@@ -53,7 +50,6 @@ function Box({ w, h, d, c, p, r, e }: { w: number; h: number; d: number; c: stri
     <mesh position={p} rotation={r} castShadow>
       <boxGeometry args={[w, h, d]} />
       <M c={c} e={e} />
-      {Math.max(w, h, d) >= INK_MIN_SIZE * 2 && Math.min(w, h, d) > 0.03 && <Ink />}
     </mesh>
   );
 }
@@ -63,7 +59,6 @@ function Cyl({ rt, rb, h, c, p, r, seg = 14 }: { rt: number; rb: number; h: numb
     <mesh position={p} rotation={r} castShadow>
       <cylinderGeometry args={[rt, rb, h, seg]} />
       <M c={c} />
-      {Math.max(rt, rb) >= 0.05 && <Ink />}
     </mesh>
   );
 }
@@ -73,7 +68,6 @@ function Cone({ r, h, c, p, rot, seg = 12 }: { r: number; h: number; c: string; 
     <mesh position={p} rotation={rot} castShadow>
       <coneGeometry args={[r, h, seg]} />
       <M c={c} />
-      {r >= INK_MIN_SIZE && <Ink />}
     </mesh>
   );
 }
@@ -115,7 +109,6 @@ function Scarf({ y, r, accent }: { y: number; r: number; accent: string }) {
       <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
         <torusGeometry args={[r, 0.06, 8, 20]} />
         <M c={accent} />
-        <Ink />
       </mesh>
       <Box w={0.12} h={0.28} d={0.05} c={accent} p={[0.12, -0.14, r - 0.02]} r={[0.25, 0, 0.2]} />
     </group>
@@ -322,7 +315,6 @@ function Spike({ rig, accent, hat }: ModelProps) {
       <mesh position={[0, -0.05, 0]} castShadow>
         <capsuleGeometry args={[0.3, 0.6, 6, 12]} />
         <M c="#3fa34d" />
-        <Ink />
       </mesh>
       {SPIKES.map((s, i) => (
         <Cone key={i} r={0.025} h={0.1} c="#e8f5c8" p={s.p} rot={s.r} seg={5} />
@@ -334,7 +326,6 @@ function Spike({ rig, accent, hat }: ModelProps) {
         <mesh position={[-0.18, -0.12, 0]} castShadow>
           <capsuleGeometry args={[0.1, 0.18, 4, 10]} />
           <M c="#3fa34d" />
-          <Ink />
         </mesh>
       </group>
       <group ref={rig.armR} position={[0.32, 0.0, 0]}>
@@ -342,7 +333,6 @@ function Spike({ rig, accent, hat }: ModelProps) {
         <mesh position={[0.18, -0.12, 0]} castShadow>
           <capsuleGeometry args={[0.1, 0.18, 4, 10]} />
           <M c="#3fa34d" />
-          <Ink />
         </mesh>
       </group>
       <group ref={rig.head} position={[0, 0.45, 0]}>
@@ -387,7 +377,6 @@ function Hat({ hat, y, accent, rig }: { hat: HatId; y: number; accent: string; r
           <mesh castShadow>
             <sphereGeometry args={[0.2, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
             <M c={accent} />
-            <Ink />
           </mesh>
           <Box w={0.2} h={0.02} d={0.14} c={accent} p={[0, 0, -0.22]} />
           <Cyl rt={0.012} rb={0.012} h={0.12} c="#333" p={[0, 0.24, 0]} />
@@ -418,7 +407,7 @@ function Hat({ hat, y, accent, rig }: { hat: HatId; y: number; accent: string; r
         <group position={[0, y, 0]}>
           <mesh position={[0, 0.06, 0]}>
             <cylinderGeometry args={[0.17, 0.16, 0.12, 12, 1, true]} />
-            <meshToonMaterial color="#ffc93b" gradientMap={toonGradient()} side={2} />
+            <Toon color="#ffc93b" side={2} />
           </mesh>
           {[0, 1, 2, 3, 4, 5].map((i) => (
             <Cone key={i} r={0.04} h={0.1} c="#ffc93b" p={[Math.sin(i * 1.047) * 0.16, 0.16, Math.cos(i * 1.047) * 0.16]} seg={6} />

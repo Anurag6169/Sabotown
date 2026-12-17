@@ -11,3 +11,4 @@ export * from './movement';
 /** Round phases (docs/features/round-flow/design.md). */
 export type Phase = 'pick' | 'place' | 'fight' | 'score';
 export * from './characters';
+export * from './weapons';

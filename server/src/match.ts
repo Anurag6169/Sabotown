@@ -1,13 +1,8 @@
 import {
-  BLASTER_DAMAGE_BODY,
-  BLASTER_DAMAGE_HEAD,
-  BLASTER_FIRE_RATE,
-  BLASTER_MAGAZINE,
-  BLASTER_RANGE,
-  BLASTER_RELOAD_S,
   BOUNCE_PAD,
   FIGHT_S,
   HIT_KNOCKBACK,
+  PLAYER_RADIUS,
   KILL_CREDIT_WINDOW_S,
   KILL_PLANE_Y,
   LANDMINE,
@@ -37,6 +32,17 @@ import {
   resolveShot,
   rollCrate,
   MoveMode,
+  CAPSULE_HALF_HEIGHT,
+  aimPoint,
+  isWeaponId,
+  lobVelocity,
+  splashDamage,
+  stepProjectile,
+  weaponOf,
+  type Projectile,
+  type ProjectileHit,
+  type ProjectileWeapon,
+  type WeaponId,
   defaultCharacter,
   isCharacterId,
   isHatId,
@@ -63,6 +69,10 @@ import { CrateSlot, Item, Player, type ArenaState } from './schema';
 export interface MatchHooks {
   feed(text: string): void;
   shot(by: string, from: Vec3Like, to: Vec3Like): void;
+  /** A projectile (egg) was launched; clients fly their own copy. */
+  projectile(p: Projectile): void;
+  /** A projectile struck something or popped. */
+  splat(p: Projectile, hit: ProjectileHit): void;
   /** Where `shooterId` saw `targetId` when firing (lag compensation); live position if unknown. */
   seenPosition(shooterId: string, target: Player, out: Vec3Like): Vec3Like;
 }
@@ -129,9 +139,10 @@ export class Match {
     p.slot = slot;
     p.character = defaultCharacter(slot);
     p.hat = 'none';
+    p.weapon = 'blaster';
     p.hp = PLAYER_HP;
     p.alive = true;
-    p.ammo = BLASTER_MAGAZINE;
+    p.ammo = weaponOf(p.weapon).magazine;
     p.holding = '';
     this.state.players.set(id, p);
     this.life.set(id, { respawnAt: 0, protectedUntil: 0, lastHit: null, diedThisFight: false, nextShotAt: 0, reloadEndsAt: 0 });
@@ -165,6 +176,21 @@ export class Match {
     return null;
   }
 
+  /**
+   * Picks a player's gun (weapons rule 1): any time except while alive in a fight, so a swap
+   * happens in the lobby, between rounds or while waiting to respawn. Returns an error or null.
+   */
+  setWeapon(id: string, weapon: unknown): string | null {
+    const p = this.state.players.get(id);
+    if (!p) return 'Not in this room';
+    if (!isWeaponId(weapon)) return 'Unknown weapon';
+    if (this.inFight() && p.alive) return 'Change guns between rounds or while respawning';
+    p.weapon = weapon;
+    p.ammo = weaponOf(weapon).magazine;
+    p.reloading = false;
+    return null;
+  }
+
   private spawnPoint(p: Player): readonly [number, number, number] {
     return SPAWN_POINTS[p.slot % SPAWN_POINTS.length] ?? [0, 1, 0];
   }
@@ -188,7 +214,7 @@ export class Match {
     if (!life) return;
     this.park(p);
     p.active = true;
-    p.ammo = BLASTER_MAGAZINE;
+    p.ammo = weaponOf(p.weapon).magazine;
     p.reloading = false;
     life.respawnAt = 0;
     life.lastHit = null;
@@ -315,6 +341,7 @@ export class Match {
   }
 
   private enterFight(): void {
+    this.projectiles.length = 0;
     // Items not placed in time are lost (round flow rule 4).
     for (const [id, p] of this.state.players) {
       p.holding = '';
@@ -335,6 +362,7 @@ export class Match {
   }
 
   private enterScore(): void {
+    this.projectiles.length = 0;
     const died = new Set([...this.life].filter(([, l]) => l.diedThisFight).map(([id]) => id));
     this.addPoints(survivalPoints([...this.state.players.keys()], died));
     for (const p of this.state.players.values()) p.active = false;
@@ -405,6 +433,7 @@ export class Match {
     this.time += dt;
     const s = this.state;
     if (s.phase === 'fight') {
+      this.stepProjectiles(dt);
       this.stepTraps();
       for (const [id, p] of s.players) this.stepLife(id, p);
     }
@@ -425,7 +454,7 @@ export class Match {
     if (!p.alive && this.time >= life.respawnAt) this.spawn(id, p);
     if (p.reloading && this.time >= life.reloadEndsAt) {
       p.reloading = false;
-      p.ammo = BLASTER_MAGAZINE;
+      p.ammo = weaponOf(p.weapon).magazine;
     }
   }
 
@@ -482,7 +511,8 @@ export class Match {
     if (credit.by === victim) return `${v} fell for their own trap (−1)`;
     const by = this.nameOf(credit.by);
     if (fell) return `${by} knocked ${v} off the arena`;
-    return credit.kind === 'weapon' ? `${by} blasted ${v}` : `${by}'s trap got ${v}`;
+    if (credit.kind !== 'weapon') return `${by}'s trap got ${v}`;
+    return this.state.players.get(credit.by)?.weapon === 'chickenGun' ? `${by} egged ${v}` : `${by} blasted ${v}`;
   }
 
   // ---------------------------------------------------------------- weapons
@@ -490,9 +520,10 @@ export class Match {
   reload(id: string): void {
     const p = this.state.players.get(id);
     const life = this.life.get(id);
-    if (!p || !life || !p.alive || !this.inFight() || p.reloading || p.ammo >= BLASTER_MAGAZINE) return;
+    const w = weaponOf(p?.weapon ?? '');
+    if (!p || !life || !p.alive || !this.inFight() || p.reloading || p.ammo >= w.magazine) return;
     p.reloading = true;
-    life.reloadEndsAt = this.time + BLASTER_RELOAD_S;
+    life.reloadEndsAt = this.time + w.reloadS;
   }
 
   /** A client fired. The server checks rate, ammo and origin, then decides the hit. */
@@ -507,7 +538,8 @@ export class Match {
     const len = Math.hypot(req.dx, req.dy, req.dz);
     if (len < 1e-6) return false;
 
-    life.nextShotAt = Math.max(this.time, life.nextShotAt) + 1 / BLASTER_FIRE_RATE;
+    const weapon = weaponOf(p.weapon);
+    life.nextShotAt = Math.max(this.time, life.nextShotAt) + 1 / weapon.fireRate;
     p.ammo -= 1;
     if (p.ammo === 0) this.reload(id);
     life.protectedUntil = 0; // shooting ends spawn protection (combat rule 5)
@@ -519,13 +551,18 @@ export class Match {
       targets.push({ id: tid, x: seen.x, y: seen.y, z: seen.z });
     }
     const muzzle = muzzleOf(p, p.yaw, this._q);
+    const camDir = { x: req.dx / len, y: req.dy / len, z: req.dz / len };
+    if (weapon.kind === 'projectile') {
+      this.lobProjectile(id, weapon, { x: req.cx, y: req.cy, z: req.cz }, camDir, muzzle, targets);
+      return true;
+    }
     const shot = resolveShot(
       this.sim,
       id,
       { x: req.cx, y: req.cy, z: req.cz },
-      { x: req.dx / len, y: req.dy / len, z: req.dz / len },
+      camDir,
       muzzle,
-      BLASTER_RANGE,
+      weapon.range,
       targets,
     );
     if (!shot) return true;
@@ -534,13 +571,77 @@ export class Match {
       const h = Math.hypot(shot.dir.x, shot.dir.z) || 1;
       this.damage(
         shot.hitId,
-        shot.headshot ? BLASTER_DAMAGE_HEAD : BLASTER_DAMAGE_BODY,
+        shot.headshot ? weapon.damageHead : weapon.damageBody,
         { by: id, kind: 'weapon' },
-        (shot.dir.x / h) * HIT_KNOCKBACK,
-        (shot.dir.z / h) * HIT_KNOCKBACK,
+        (shot.dir.x / h) * weapon.knockback,
+        (shot.dir.z / h) * weapon.knockback,
       );
     }
     return true;
+  }
+
+  // ---------------------------------------------------------------- projectiles
+
+  private readonly projectiles: Projectile[] = [];
+  private nextProjectileId = 1;
+
+  /** Lobs a projectile from the muzzle so its arc passes through what the crosshair points at. */
+  private lobProjectile(id: string, w: ProjectileWeapon, camera: Vec3Like, camDir: Vec3Like, muzzle: Vec3Like, targets: ShotTarget[]): void {
+    const aim = aimPoint(this.sim, id, camera, camDir, w.aimRange, targets, { x: 0, y: 0, z: 0 });
+    const v = lobVelocity(muzzle, aim, w.speed, w.gravity, { x: 0, y: 0, z: 0 });
+    const proj: Projectile = {
+      id: this.nextProjectileId++,
+      ownerId: id,
+      weaponId: w.id as WeaponId,
+      x: muzzle.x,
+      y: muzzle.y,
+      z: muzzle.z,
+      vx: v.x,
+      vy: v.y,
+      vz: v.z,
+      age: 0,
+    };
+    this.projectiles.push(proj);
+    this.hooks.projectile(proj);
+  }
+
+  /** Flies every projectile one step against live positions (no rewind: they're visible). */
+  private stepProjectiles(dt: number): void {
+    if (this.projectiles.length === 0) return;
+    const targets: ShotTarget[] = [];
+    for (const [tid, t] of this.state.players) if (t.alive) targets.push({ id: tid, x: t.x, y: t.y, z: t.z });
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const proj = this.projectiles[i]!;
+      const w = weaponOf(proj.weaponId) as ProjectileWeapon;
+      const hit = stepProjectile(this.sim, proj, w, dt, targets);
+      if (!hit) continue;
+      this.projectiles.splice(i, 1);
+      this.hooks.splat(proj, hit);
+      if (hit.nx === 0 && hit.ny === 0 && hit.nz === 0 && !hit.playerId) continue; // popped mid-air
+      this.impact(proj, w, hit);
+    }
+  }
+
+  /** Direct hit on one player, splash on everyone else nearby (the owner too: chaos). */
+  private impact(proj: Projectile, w: ProjectileWeapon, hit: ProjectileHit): void {
+    const credit: Credit = { by: proj.ownerId, kind: 'weapon' };
+    if (hit.playerId) {
+      const h = Math.hypot(proj.vx, proj.vz) || 1;
+      this.damage(hit.playerId, w.damageDirect, credit, (proj.vx / h) * w.knockback, (proj.vz / h) * w.knockback);
+    }
+    for (const [tid, t] of this.state.players) {
+      if (tid === hit.playerId || !t.alive) continue;
+      // Distance to the capsule's core segment, minus its radius: the body, not the centre.
+      const cy = Math.max(t.y - CAPSULE_HALF_HEIGHT, Math.min(t.y + CAPSULE_HALF_HEIGHT, hit.y));
+      const dx = t.x - hit.x;
+      const dz = t.z - hit.z;
+      const dist = Math.max(0, Math.hypot(dx, cy - hit.y, dz) - PLAYER_RADIUS);
+      const dmg = splashDamage(w, dist);
+      if (dmg <= 0) continue;
+      const h = Math.hypot(dx, dz) || 1;
+      const push = w.knockback * (dmg / w.splashCentre);
+      this.damage(tid, dmg, credit, (dx / h) * push, (dz / h) * push);
+    }
   }
 
   // ---------------------------------------------------------------- traps
