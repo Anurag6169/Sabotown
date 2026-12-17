@@ -14,6 +14,13 @@ export const CHARACTERS = [
   { id: 'mitts', name: 'Mitts', blurb: 'Kitten. Throws its own ears when annoyed. They always come back.' },
   { id: 'dumpling', name: 'Dumpling', blurb: 'Puppy. Ninety percent belly. Technically asleep right now.' },
   { id: 'meowl', name: 'Meowl', blurb: 'Half cat, half owl. Asks "who?" and ignores the answer.' },
+  { id: 'pidge', name: 'Pidge', blurb: 'Street pigeon in a tracksuit. Knows a guy. Is the guy.' },
+  { id: 'drcoo', name: 'Dr. Coo', blurb: 'Pigeon. Doctor. Has not explained how.' },
+  { id: 'hoss', name: 'Hoss', blurb: 'Horse in a nappy, always mid-selfie. Never posts them.' },
+  { id: 'gerald', name: 'Gerald', blurb: 'A horse with a disturbingly human face. Would like a word.' },
+  { id: 'purrcival', name: 'Purrcival', blurb: 'Kitten in full armour. Tiny. Undefeated. Do not mention the bow.' },
+  { id: 'lumpy', name: 'Lumpy', blurb: 'Patient grey lump. Has been waiting since round one.' },
+  { id: 'stripes', name: 'Stripes', blurb: 'A tiger who sits like your uncle at a barbecue.' },
 ] as const;
 export type CharacterId = (typeof CHARACTERS)[number]['id'];
 

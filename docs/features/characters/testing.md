@@ -10,7 +10,7 @@
 - [ ] Friends can tell each other apart across the arena. *(not proven: needs a playtest)*
 
 ## Playtest checks
-1. In the lobby, click through all eleven characters and try *Surprise me* a few times: does every combination look right in the preview?
+1. In the lobby, click through all eighteen characters and try *Surprise me* a few times: does every combination look right in the preview?
 2. In a fight, watch a friend run, jump, slide and wall-run: do the poses read? Do hits flash?
 3. Which character do people fight over? Which one does nobody pick?
 

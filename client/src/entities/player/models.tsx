@@ -3,6 +3,7 @@ import type { CharacterId } from '@sabotown/shared';
 import { Toon } from '../../scene/toon';
 import { Dumpling, Meowl, Mitts, Noodle, Pugsy } from './critters';
 import { BodyGear, HeadGear, type Fit } from './gear';
+import { DrCoo, Gerald, Hoss, Lumpy, Pidge, Purrcival, Stripes } from './oddballs';
 import { Arm, Ball, Box, Cone, Curve, Cyl, Eye, FurZone, Glint, Leg, Ring, Scarf, type ModelProps, type V3 } from './parts';
 
 export { useRig, type Rig } from './parts';
@@ -14,7 +15,7 @@ export { useRig, type Rig } from './parts';
 // Each model places the rig's joints (legs, arms, head, and optionally tail, pop and breathe)
 // where its body needs them; Avatars.tsx animates them. The right arm holds the gun forward; the
 // gun itself is drawn by Avatars at the muzzle so shots line up with every character. Each model
-// also says where worn gear fits (gear.tsx); the animals live in critters.tsx.
+// also says where worn gear fits (gear.tsx); the animals live in critters.tsx and oddballs.tsx.
 
 // ------------------------------------------------------------------ Clucky
 
@@ -470,6 +471,13 @@ const MODELS: Record<CharacterId, (p: ModelProps) => ReactNode> = {
   mitts: Mitts,
   dumpling: Dumpling,
   meowl: Meowl,
+  pidge: Pidge,
+  drcoo: DrCoo,
+  hoss: Hoss,
+  gerald: Gerald,
+  purrcival: Purrcival,
+  lumpy: Lumpy,
+  stripes: Stripes,
 };
 
 export function CharacterModel({ character, ...props }: ModelProps & { character: CharacterId }) {

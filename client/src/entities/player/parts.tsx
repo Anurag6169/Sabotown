@@ -1,5 +1,5 @@
 import { createContext, useContext, useRef, type RefObject } from 'react';
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import type { FaceId, HatId, OutfitId } from '@sabotown/shared';
 import { Toon } from '../../scene/toon';
 
@@ -139,7 +139,27 @@ export function Glint({ r, p }: { r: number; p: V3 }) {
  * as a share of the eye (0.9 for big glossy animal eyes); `lid` (0-1) droops a lid of colour
  * `lidC` over the top, for smug and sleepy looks.
  */
-export function Eye({ p, r = 0.07, iris = '#4a3426', ir = 0.6, lid = 0, lidC = '#ffffff' }: { p: V3; r?: number; iris?: string; ir?: number; lid?: number; lidC?: string }) {
+export function Eye({
+  p,
+  r = 0.07,
+  iris = '#4a3426',
+  ir = 0.6,
+  lid = 0,
+  lidC = '#ffffff',
+  slit = false,
+  rim,
+}: {
+  p: V3;
+  r?: number;
+  iris?: string;
+  ir?: number;
+  lid?: number;
+  lidC?: string;
+  /** A cat's tall, narrow pupil instead of a round one. */
+  slit?: boolean;
+  /** A dark rim around the eye, like a cat's. */
+  rim?: string;
+}) {
   const ri = r * ir;
   const irisZ = -r + ri * 0.55;
   // Glints sit on the iris's surface wherever they are on it.
@@ -152,7 +172,8 @@ export function Eye({ p, r = 0.07, iris = '#4a3426', ir = 0.6, lid = 0, lidC = '
     <group position={p}>
       <Ball r={r} c="#ffffff" f={false} />
       <Ball r={ri} c={iris} p={[0, 0, irisZ]} f={false} />
-      <Ball r={ri * 0.55} c="#0c0b0d" p={[0, 0, -r - ri * 0.18]} s={[1, 1, 0.6]} f={false} />
+      <Ball r={ri * 0.55} c="#0c0b0d" p={[0, 0, -r - ri * 0.18]} s={slit ? [0.42, 1.35, 0.6] : [1, 1, 0.6]} f={false} />
+      {rim && <Ring r={r * 0.93} t={r * 0.11} c={rim} p={[0, 0, -r * 0.36]} f={false} />}
       <Glint r={r * 0.17} p={g1} />
       <Glint r={r * 0.08} p={g2} />
       {lid > 0 && (
@@ -196,6 +217,34 @@ export function Arm({ x, y, armRef, c, hand, len = 0.42, w = 0.06 }: { x: number
       <Cyl rt={w} rb={w} h={len} c={c} p={[0, -len / 2, 0]} />
       <Ball r={w * 1.4} c={hand} p={[0, -len, 0]} />
     </group>
+  );
+}
+
+const UP = new THREE.Vector3(0, 1, 0);
+
+/**
+ * A posed limb that doesn't animate: a rounded tube from one point to the next through each
+ * point given (shoulder, elbow, hand). For arms holding something in place, like a sword or a phone.
+ */
+export function Limb({ pts, w, c, f }: { pts: V3[]; w: number; c: string; f?: boolean }) {
+  return (
+    <>
+      {pts.slice(1).map((b, i) => {
+        const a = pts[i]!;
+        const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+        const len = d.length();
+        const q = new THREE.Quaternion().setFromUnitVectors(UP, d.normalize());
+        return (
+          <group key={i}>
+            <mesh position={[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]} quaternion={q} castShadow>
+              <cylinderGeometry args={[w, w, len, 12]} />
+              <M c={c} f={f} />
+            </mesh>
+            <Ball r={w} c={c} p={b} f={f} />
+          </group>
+        );
+      })}
+    </>
   );
 }
 

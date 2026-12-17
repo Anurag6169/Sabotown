@@ -2,7 +2,7 @@
 
 **Status:** in progress · **Updated:** 2026-12-18 · [GDD](../../GDD.md) · [Implementation](implementation.md) · [Testing](testing.md)
 
-Silly playable characters and hats, picked in the lobby. They are pure looks: every character has the same body to the game, so the pick is about showing off and laughing at each other. Serves *Readable mess* (each friend is recognisable at a glance) and the party tone. User requests: "funny character customization"; then "more character designs and customizations … 5 more … graphics more in depth and detailed", with five funny animal photos as reference (a pug in underpants, a long-nosed borzoi, a kitten throwing its ears, a round pink-bellied puppy, a cat-owl). The five animals are original toy figures inspired by those photos.
+Silly playable characters and hats, picked in the lobby. They are pure looks: every character has the same body to the game, so the pick is about showing off and laughing at each other. Serves *Readable mess* (each friend is recognisable at a glance) and the party tone. User requests: "funny character customization"; then "more character designs and customizations … 5 more … graphics more in depth and detailed", with five funny animal photos as reference (a pug in underpants, a long-nosed borzoi, a kitten throwing its ears, a round pink-bellied puppy, a cat-owl). The five animals are original toy figures inspired by those photos. A second set of photos (2026-12-18: a pigeon in a tracksuit, a pigeon doctor, a horse in a nappy taking a selfie, a kitten knight, a grey waiting blob, a tiger sitting like a man, a horse with a human face) inspired seven more, and the request to give Meowl a true cat's face. The grey blob is our own design rather than a copy of the sculpture in the photo.
 
 ## Art style: painted toybox
 - Chunky toy figures built from simple shapes (balls, boxes, cylinders, cones), no model files.
@@ -13,7 +13,7 @@ Silly playable characters and hats, picked in the lobby. They are pure looks: ev
 - Exaggerated poses beat smooth animation: lean, squash, flail.
 
 ## Rules
-1. Eleven characters, all original:
+1. Eighteen characters, all original:
    | Character | Look |
    |---|---|
    | Clucky | A grown adult in a chicken suit: plump white body, comb, beak, wing arms, tail feathers |
@@ -26,22 +26,30 @@ Silly playable characters and hats, picked in the lobby. They are pure looks: ev
    | Noodle | A borzoi with an absurdly long snout that arrives before the rest of him; bandana in player colour |
    | Mitts | A big-eyed tabby kitten whose **ears pop off when hit** and land back on its head; scarf in player colour |
    | Dumpling | A round sleeping puppy, mostly pink belly (which breathes); collar and dummy in player colour |
-   | Meowl | A cat's head on an owl's body: huge black eyes, speckled wings with player-colour tips |
+   | Meowl | A real cat's face (almond amber eyes with slit pupils, whisker pads, tabby stripes) on an owl's body; speckled wings with player-colour tips |
+   | Pidge | A realistic street pigeon head (small round head, thick neck with a green-and-purple sheen, thin dark beak with a white cere, orange eyes) on a body in a zip-up tracksuit top and jeans; the chest chevron's top stripe is the player colour |
+   | Dr. Coo | The same realistic pigeon head on a doctor: lab coat, stethoscope, name badge, tie in player colour |
+   | Hoss | A horse in a nappy (tabs in player colour), holding a phone up in front for a mirror selfie |
+   | Gerald | A dark horse with a disturbingly human face (worried brows, tired eyes, toothy grimace), in a polo shirt in player colour |
+   | Purrcival | A fluffy kitten in plate armour holding a sword upright in front, blade above the ears; cape in player colour and a pink bow |
+   | Lumpy | A soft, patient grey lump with a tiny head and a drooping snout, hands clasped on the belly; scarf in player colour |
+   | Stripes | A big striped tiger built like your uncle at a barbecue; sweatband and wristbands in player colour |
 2. **Wardrobe:** on top of any character, a hat, a face piece and an outfit, each optional:
    - Hats (10): none, party hat, propeller cap (spins faster in the air), top hat, traffic cone, crown, cat ears, beanie, cowboy hat, halo.
    - Face (6): nothing, shades, heart specs, monocle, moustache, clown nose.
    - Outfit (7): nothing, bow tie, dog tag, cape (player colour), tutu, briefs, floatie (with a rubber duck).
-   Every piece fits every character. A piece a character already has built in (Pugsy's briefs and dog tag) changes nothing; picked shades or heart specs replace Spike's own sunglasses.
+   Every piece fits every character. A piece a character already has built in (Pugsy's briefs and dog tag, Purrcival's cape) changes nothing; picked shades or heart specs replace Spike's own sunglasses.
 3. Players pick in the lobby's dressing room: a preview of themselves on a little lit stage, rocking side to side; arrows beside it step through the characters; tabs for Character, Hat, Face and Outfit; a *Surprise me* button picks a random look. Everyone sees everyone's pick. The whole look is remembered for next time.
 4. New players start as a different character per join slot, with no hat.
 5. Characters can be changed in any phase; it never changes the rules or the hitbox.
 6. **Animation** is procedural from movement: run cycle and bob from speed, lean into a sprint, tuck legs and flail arms in the air, lean back on slides, tilt off the wall on wall-runs, squash on landing, white flash when hit. The gun arm always points where the gun points.
-7. **Quirks:** tails wag (faster at a run), Dumpling's belly breathes, Mitts's ears hop off and flip when it's hit. In the lobby preview the ears pop every few seconds to show off.
+7. **Posed arms:** Hoss, Purrcival and Lumpy hold their left arm (Lumpy both arms) in a fixed pose, so the phone, the sword and the clasped hands stay where the photos have them. Lumpy's gun floats by its side.
+8. **Quirks:** tails wag (faster at a run), Dumpling's belly breathes, Mitts's ears hop off and flip when it's hit. In the lobby preview the ears pop every few seconds to show off.
 
 ## Numbers
 | Name | Value | Unit | What to watch in playtests |
 |---|---|---|---|
-| Characters | 11 | — | can you tell who's who across the arena? |
+| Characters | 18 | — | can you tell who's who across the arena? |
 | Hats | 10 | — | — |
 | Face pieces | 6 | — | — |
 | Outfits | 7 | — | does a cape or floatie make anyone harder to read? |

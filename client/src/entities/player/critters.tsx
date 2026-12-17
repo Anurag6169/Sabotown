@@ -304,9 +304,9 @@ const CAT_GINGER = '#c08a4e';
 
 export const MEOWL_FIT: Fit = {
   hatY: 0.27,
-  eye: [0.02, -0.35, 0.12, 0.11],
-  nose: [-0.05, -0.31],
-  mouth: [-0.09, -0.3],
+  eye: [0.04, -0.31, 0.12, 0.08],
+  nose: [-0.045, -0.33],
+  mouth: [-0.085, -0.33],
   neck: [0.08, 0, 0.26],
   waist: [-0.5, 0, 0.32],
 };
@@ -320,7 +320,7 @@ const SPECKS: V3[] = [
   [0.06, -0.14, 0.1],
 ];
 
-/** A cat's head on an owl's body: white chest, brown speckled wings with player-colour tips. */
+/** A real cat's face on an owl's body: white chest, brown speckled wings with player-colour tips. */
 export function Meowl({ rig, accent, hat, face, outfit }: ModelProps) {
   return (
     <FurZone.Provider value>
@@ -361,25 +361,45 @@ export function Meowl({ rig, accent, hat, face, outfit }: ModelProps) {
         ))}
       </group>
       <group ref={rig.head} position={[0, 0.32, 0]}>
+        {/* A proper cat's face: tabby crown, fluffy cheeks, white muzzle and whisker pads. */}
         <Ball r={0.3} c={CAT_GINGER} s={[1.1, 0.95, 0.95]} />
-        <Ball r={0.24} c={OWL_WHITE} p={[0, -0.07, -0.11]} s={[1.1, 0.9, 0.75]} />
-        {/* Tabby stripes on the crown. */}
-        {[-0.08, 0, 0.08].map((x) => (
-          <Box key={x} w={0.03} h={0.1} d={0.03} c="#7a5230" p={[x, 0.2, -0.21 + Math.abs(x) * 0.3]} r={[-0.6, 0, x * 2.5]} />
+        <Ball r={0.14} c={CAT_GINGER} p={[-0.21, -0.08, -0.08]} />
+        <Ball r={0.14} c={CAT_GINGER} p={[0.21, -0.08, -0.08]} />
+        <Ball r={0.1} c={OWL_WHITE} p={[-0.2, -0.14, -0.12]} s={[1, 0.8, 0.9]} />
+        <Ball r={0.1} c={OWL_WHITE} p={[0.2, -0.14, -0.12]} s={[1, 0.8, 0.9]} />
+        <Ball r={0.085} c={OWL_WHITE} p={[-0.055, -0.1, -0.25]} />
+        <Ball r={0.085} c={OWL_WHITE} p={[0.055, -0.1, -0.25]} />
+        <Ball r={0.07} c={OWL_WHITE} p={[0, -0.17, -0.21]} />
+        <Ball r={0.06} c={OWL_WHITE} p={[0, 0.0, -0.26]} s={[0.8, 1.3, 0.6]} />
+        {/* Whisker-pad dots. */}
+        {[-1, 1].map((side) =>
+          [0, 1, 2].map((k) => (
+            <Ball key={`${side}${k}`} r={0.008} c="#8a6a50" p={[side * (0.05 + k * 0.025), -0.08 - (k % 2) * 0.02, -0.325 + k * 0.012]} f={false} />
+          )),
+        )}
+        {/* Tabby "M" on the forehead and stripes on the cheeks. */}
+        {[-0.08, -0.03, 0.03, 0.08].map((x) => (
+          <Box key={x} w={0.022} h={0.1} d={0.03} c="#7a5230" p={[x, 0.17, -0.23 + Math.abs(x) * 0.3]} r={[-0.55, 0, x * 3]} />
         ))}
-        {/* Enormous black owl eyes. */}
-        <Eye p={[-0.12, 0.02, -0.22]} r={0.11} iris="#0d0c0b" ir={0.92} />
-        <Eye p={[0.12, 0.02, -0.22]} r={0.11} iris="#0d0c0b" ir={0.92} />
-        <Ball r={0.028} c="#e9a0a6" p={[0, -0.06, -0.3]} s={[1.3, 0.8, 0.8]} f={false} />
-        <Curve r={0.024} p={[-0.024, -0.1, -0.305]} c="#6b4a3a" />
-        <Curve r={0.024} p={[0.024, -0.1, -0.305]} c="#6b4a3a" />
-        <Whiskers y={-0.08} z={-0.27} x={0.1} />
-        {/* Tall pointy ears with tufts. */}
+        {[-1, 1].map((side) =>
+          [0, 1].map((k) => (
+            <Box key={`${side}${k}`} w={0.09} h={0.018} d={0.03} c="#7a5230" p={[side * 0.27, 0.0 - k * 0.05, -0.12 + k * 0.01]} r={[0, side * 0.9, side * (0.2 + k * 0.15)]} />
+          )),
+        )}
+        {/* Almond cat eyes: amber-green, slit pupils, dark rims, a little lid. */}
+        <Eye p={[-0.12, 0.04, -0.2]} r={0.08} iris="#b8b33c" ir={0.82} slit rim="#2a1d14" lid={0.12} lidC={CAT_GINGER} />
+        <Eye p={[0.12, 0.04, -0.2]} r={0.08} iris="#b8b33c" ir={0.82} slit rim="#2a1d14" lid={0.12} lidC={CAT_GINGER} />
+        <Cone r={0.03} h={0.035} c="#e58a95" p={[0, -0.045, -0.315]} rot={[Math.PI / 2 + 0.3, 0, Math.PI]} s={[1.3, 1, 0.7]} seg={3} f={false} />
+        <Box w={0.008} h={0.035} d={0.01} c="#6b4a3a" p={[0, -0.08, -0.33]} f={false} />
+        <Curve r={0.024} p={[-0.024, -0.1, -0.33]} c="#6b4a3a" />
+        <Curve r={0.024} p={[0.024, -0.1, -0.33]} c="#6b4a3a" />
+        <Whiskers y={-0.09} z={-0.29} x={0.1} />
+        {/* Cat ears, with pale fur inside. */}
         {[-1, 1].map((side) => (
-          <group key={side} position={[side * 0.17, 0.27, 0]} rotation={[0, 0, -side * 0.25]}>
-            <Cone r={0.1} h={0.22} c={CAT_GINGER} s={[1, 1, 0.5]} />
-            <Cone r={0.06} h={0.14} c="#e8a3a0" p={[0, -0.02, -0.03]} s={[1, 1, 0.3]} f={false} />
-            <Cone r={0.015} h={0.07} c={OWL_DARK} p={[0, 0.14, 0]} />
+          <group key={side} position={[side * 0.18, 0.25, 0]} rotation={[0, 0, -side * 0.3]}>
+            <Cone r={0.11} h={0.2} c={CAT_GINGER} s={[1, 1, 0.5]} />
+            <Cone r={0.07} h={0.13} c="#e8a3a0" p={[0, -0.02, -0.03]} s={[1, 1, 0.3]} f={false} />
+            <Cone r={0.04} h={0.09} c={OWL_WHITE} p={[side * -0.015, -0.04, -0.045]} s={[1, 1, 0.3]} />
           </group>
         ))}
         <HeadGear hat={hat} face={face} fit={MEOWL_FIT} accent={accent} rig={rig} />

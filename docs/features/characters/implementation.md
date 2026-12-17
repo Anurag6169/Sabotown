@@ -13,9 +13,10 @@ Ids and names live in `shared/src/characters.ts` so the server can check picks. 
 | `server/src/match.ts` | default character per slot in `addPlayer`; `customize` |
 | `server/src/ArenaRoom.ts` | `customize` message |
 | `client/src/scene/toon.tsx` | `Toon` material, shared `toonGradient`, rim light, the fur variant (`patchFur`, `FUR_*`) |
-| `client/src/entities/player/parts.tsx` | primitives, `Eye`, limbs, `Rig`/`useRig`, `FurZone` |
+| `client/src/entities/player/parts.tsx` | primitives, `Eye` (round or slit pupils, rims), limbs, posed `Limb`, `Rig`/`useRig`, `FurZone` |
 | `client/src/entities/player/models.tsx` | the six original characters, their fits, `CharacterModel` |
-| `client/src/entities/player/critters.tsx` | the five animals and their fits |
+| `client/src/entities/player/critters.tsx` | Pugsy, Noodle, Mitts, Dumpling, Meowl and their fits |
+| `client/src/entities/player/oddballs.tsx` | Pidge, Dr. Coo, Hoss, Gerald, Purrcival, Lumpy, Stripes and their fits |
 | `client/src/entities/player/gear.tsx` | `Fit`, the hats, face pieces and outfits |
 | `client/src/entities/player/extras.ts` | tail wag, belly breathing, ear pop (`POP_S`) |
 | `client/src/entities/player/Avatars.tsx` | procedural animation, landing squash, hit flash, the level gun |
@@ -31,4 +32,5 @@ Ids and names live in `shared/src/characters.ts` so the server can check picks. 
 
 ## History
 - 2026-12-17: implemented.
+- 2026-12-18: seven more characters and a cat's face for Meowl.
 - 2026-12-18: five animal characters, face and outfit slots, four more hats, fur shading, more detail on the original six, the new dressing room.

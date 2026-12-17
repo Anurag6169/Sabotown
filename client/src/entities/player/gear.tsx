@@ -251,7 +251,7 @@ export function HeadGear({ hat, face, fit, accent, rig }: { hat: HatId; face: Fa
 // ------------------------------------------------------------------ outfits
 
 /** An open cylinder band: skirts, capes, briefs. `arc` around the back when less than a full turn. */
-function Band({ rt, rb, h, c, p, arc = Math.PI * 2, f }: { rt: number; rb: number; h: number; c: string; p: V3; arc?: number; f?: boolean }) {
+export function Band({ rt, rb, h, c, p, arc = Math.PI * 2, f }: { rt: number; rb: number; h: number; c: string; p: V3; arc?: number; f?: boolean }) {
   return (
     <mesh position={p} castShadow>
       <cylinderGeometry args={[rt, rb, h, 28, 1, true, -arc / 2, arc]} />
