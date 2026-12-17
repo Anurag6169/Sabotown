@@ -151,6 +151,53 @@ button.primary:disabled { opacity: 0.5; cursor: default; }
   100% { transform: translateY(18%) scaleY(1.2); opacity: 0; }
 }
 
+/* Screen effects from signature weapons (weapons rule 6). --c is the projectile's colour. */
+.screen-fx { position: absolute; inset: 0; pointer-events: none; animation-fill-mode: forwards; }
+.fx-paint {
+  background:
+    radial-gradient(circle at 34% 40%, var(--c) 0 9%, transparent 9.5%),
+    radial-gradient(circle at 60% 55%, var(--c) 0 13%, transparent 13.5%),
+    radial-gradient(circle at 46% 70%, var(--c) 0 5%, transparent 5.5%),
+    radial-gradient(circle at 72% 32%, var(--c) 0 4%, transparent 4.5%),
+    radial-gradient(circle at 22% 66%, var(--c) 0 3%, transparent 3.5%),
+    radial-gradient(ellipse at 50% 50%, color-mix(in srgb, var(--c) 45%, transparent) 0 30%, transparent 55%);
+  animation-name: fx-drip; animation-timing-function: ease-in;
+}
+.fx-snot {
+  background:
+    radial-gradient(ellipse 14% 22% at 40% 30%, #8fd14fee 0 60%, transparent 62%),
+    radial-gradient(ellipse 9% 30% at 56% 42%, #7cc23ddd 0 60%, transparent 62%),
+    radial-gradient(ellipse 6% 18% at 66% 28%, #a6e06aee 0 60%, transparent 62%),
+    radial-gradient(circle at 44% 26%, #e8ffd0 0 1.2%, transparent 1.5%),
+    radial-gradient(ellipse at 50% 40%, #8fd14f66 0 35%, transparent 60%);
+  animation-name: fx-drip; animation-timing-function: cubic-bezier(0.6, 0, 1, 1);
+}
+.fx-flash { background: radial-gradient(circle at 50% 50%, #ffffff 0 40%, #fffbe8 70%, #fff6d0); animation-name: fx-flash; }
+.fx-smoke {
+  background:
+    radial-gradient(circle at 30% 50%, #c8c8cecc 0 22%, transparent 40%),
+    radial-gradient(circle at 65% 40%, #b8b8c0cc 0 25%, transparent 45%),
+    radial-gradient(circle at 50% 75%, #d4d4dacc 0 20%, transparent 38%),
+    #9a9aa266;
+  animation-name: fx-smoke;
+}
+@keyframes fx-drip {
+  0% { transform: scale(1.2); opacity: 1; }
+  12% { transform: scale(1); opacity: 1; }
+  70% { opacity: 0.9; }
+  100% { transform: translateY(22%) scaleY(1.25); opacity: 0; }
+}
+@keyframes fx-flash { 0% { opacity: 1; } 35% { opacity: 0.95; } 100% { opacity: 0; } }
+@keyframes fx-smoke { 0% { opacity: 0; transform: scale(0.9); } 15% { opacity: 1; } 75% { opacity: 0.85; } 100% { opacity: 0; transform: scale(1.15); } }
+/* Dizzy: the whole view sways and blurs. */
+body.dizzy canvas { animation: fx-dizzy 0.8s ease-in-out infinite; }
+@keyframes fx-dizzy {
+  0%, 100% { transform: rotate(0deg) scale(1.03); filter: blur(0) hue-rotate(0deg); }
+  25% { transform: rotate(3deg) scale(1.05) translateX(1.5%); filter: blur(2px) hue-rotate(40deg); }
+  75% { transform: rotate(-3deg) scale(1.05) translateX(-1.5%); filter: blur(2px) hue-rotate(-40deg); }
+}
+.choices button.signature { border-color: #ffd166aa; }
+
 /* Graphics Low / High on the connect screen. */
 /* .connect prefix: beats the general .connect button padding. */
 .connect .gfx button { padding: 2px 10px; margin-left: 4px; font-size: 13px; }

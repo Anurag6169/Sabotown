@@ -23,6 +23,8 @@ export interface Rig {
   pop: RefObject<THREE.Group | null>;
   /** Swells and shrinks slowly, like breathing (Dumpling's belly). */
   breathe: RefObject<THREE.Group | null>;
+  /** A signature weapon drawn as part of the body (Purrcival's sword): hidden once thrown. */
+  held: RefObject<THREE.Group | null>;
 }
 
 export function useRig(): Rig {
@@ -36,6 +38,7 @@ export function useRig(): Rig {
     tail: useRef<THREE.Group>(null),
     pop: useRef<THREE.Group>(null),
     breathe: useRef<THREE.Group>(null),
+    held: useRef<THREE.Group>(null),
   };
 }
 

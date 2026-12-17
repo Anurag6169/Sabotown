@@ -1,6 +1,6 @@
 # Sabotown — Game Design Document
 
-**Version:** 0.11 · **Updated:** 2026-12-18 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log) · [Architecture](ARCHITECTURE.md)
+**Version:** 0.12 · **Updated:** 2026-12-18 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log) · [Architecture](ARCHITECTURE.md)
 
 ## Summary
 A browser 3D party shooter for 2–4 friends. Every round each player grabs an item from a crate, places it in the arena, then everyone fights in the arena they just booby-trapped. Traps stay for the whole match, so the arena gets more ridiculous every round. First to 15 points wins; most points come from kills, and the best ones come from your own trap.
@@ -44,7 +44,7 @@ pick an item → place it → fight through everyone's traps → score → arena
 | Audio | idea | MVP | Silly SFX for shots, hits, explosions and deaths | — |
 | Ragdolls | idea | later | Physics ragdoll on death | — |
 | Characters | in progress | MVP | 18 silly toybox characters (12 animals) with a wardrobe of hats, face pieces and outfits, picked in the lobby; looks only, same hitbox | [design](features/characters/design.md) |
-| Wacky weapons | in progress | MVP | Loadout of silly guns: Blaster, the Clucker (chicken gun lobbing eggs) and the Zap-O-Matic (ray gun with a clinging beam) so far; futuristic and weird guns next | [design](features/weapons/design.md) |
+| Wacky weapons | in progress | MVP | Loadout of silly guns: Blaster, the Clucker (chicken gun lobbing eggs) and the Zap-O-Matic (ray gun with a clinging beam) for everyone, plus a signature weapon for eight characters (lollipop, bajra, thrown sword, snot, ears, syringes, selfie flash, cigarette) | [design](features/weapons/design.md) |
 | Art direction | in progress | MVP | Painterly open-air look: soft shading, big sky, warm sun, blue haze, wind-swept grass, cliffs and hills beyond the arena | [design](features/art/design.md) |
 | Game modes | idea | later | More modes beyond arena brawl | — |
 | More content | idea | later | More arenas, weapons and traps | — |
@@ -72,6 +72,7 @@ pick an item → place it → fight through everyone's traps → score → arena
 | D-012 | 2026-12-17 | Players choose a gun loadout (lobby, between rounds, or while dead) | placeable gun pedestals; guns as crate picks instead of a trap; random gun each spawn | user's choice | [weapons](features/weapons/design.md) |
 | D-013 | 2026-12-17 | Projectiles are simulated on the server and announced by launch and impact messages; clients fly their own copy with the shared step | sync every projectile in the room state | eggs fly a predictable arc, so two messages per egg replace 30 patches a second; same step on both sides keeps the drawn egg on the server's path | [weapons](features/weapons/implementation.md) |
 | D-014 | 2026-12-17 | Painterly open-air look (the feel of Breath of the Wild, all content original) replaces D-011's hard cel shading: soft toon gradient plus rim light, no ink outlines, gradient sky, blue distance haze, instanced wind grass, landscape beyond the arena, bloom and warm grade on High | keep cel shading; realistic PBR | user's choice; soft light and haze make the arena feel like a place, and danger colours still pop against greens and stone | [art](features/art/design.md), [characters](features/characters/design.md) |
+| D-015 | 2026-12-18 | Eight characters get a signature weapon that only they can use; choosing the character equips it, and the shared guns stay open to all | anyone can pick any weapon; signatures replace the shared guns | user listed each weapon with its character ("related to the characters"); exclusivity makes the character choice matter | [weapons](features/weapons/design.md) |
 
 ## Open questions
 - **Assumptions to confirm:** third-person fight camera; overhead placing camera; traps hurt their owner; every number marked `[ASSUMPTION]` in the feature notes.
@@ -82,6 +83,7 @@ pick an item → place it → fight through everyone's traps → score → arena
   - *Bundle size:* Rapier 0.21's compat build inlines its WASM; the client bundle is 5.9 MB (2.1 MB gzipped).
 
 ## Change log
+**0.12 (2026-12-18):** [wacky weapons](features/weapons/design.md): signature weapons for Dumpling, Pidge, Purrcival, Noodle, Mitts, Dr. Coo, Hoss and Stripes, with pellets and screen effects; D-015 logged.
 **0.11 (2026-12-18):** [characters](features/characters/design.md): seven more (Pidge, Dr. Coo, Hoss, Gerald, Purrcival, Lumpy, Stripes); Meowl gets a true cat's face.
 **0.10 (2026-12-18):** [characters](features/characters/design.md): five animal characters (Pugsy, Noodle, Mitts, Dumpling, Meowl), face and outfit slots, more hats, fur shading and more detail on every character.
 **0.9 (2026-12-17):** [wacky weapons](features/weapons/design.md): the Zap-O-Matic ray gun, a held beam that clings to players near the crosshair.

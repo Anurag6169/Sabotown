@@ -38,6 +38,10 @@ import {
   isWeaponId,
   lobVelocity,
   splashDamage,
+  canUseWeapon,
+  CHARACTERS,
+  pelletVelocity,
+  signatureOf,
   stepProjectile,
   weaponOf,
   type Projectile,
@@ -191,7 +195,15 @@ export class Match {
     if (hat !== undefined && !isHatId(hat)) return 'Unknown hat';
     if (face !== undefined && !isFaceId(face)) return 'Unknown face';
     if (outfit !== undefined && !isOutfitId(outfit)) return 'Unknown outfit';
-    if (character !== undefined) p.character = character;
+    if (character !== undefined && character !== p.character) {
+      p.character = character;
+      // A character's signature weapon comes with it (weapons rule 5); another character's
+      // signature goes. Mid-fight while alive only a weapon you can't use any more is swapped.
+      const sig = signatureOf(character);
+      const free = !(this.inFight() && p.alive);
+      if (!canUseWeapon(p.weapon, character)) this.equip(p, sig?.id ?? 'blaster');
+      else if (sig && free) this.equip(p, sig.id);
+    }
     if (hat !== undefined) p.hat = hat;
     if (face !== undefined) p.face = face;
     if (outfit !== undefined) p.outfit = outfit;
@@ -207,10 +219,15 @@ export class Match {
     if (!p) return 'Not in this room';
     if (!isWeaponId(weapon)) return 'Unknown weapon';
     if (this.inFight() && p.alive) return 'Change guns between rounds or while respawning';
+    if (!canUseWeapon(weapon, p.character)) return `Only ${CHARACTERS.find((c) => c.id === weaponOf(weapon).character)?.name ?? 'its owner'} can use that`;
+    this.equip(p, weapon);
+    return null;
+  }
+
+  private equip(p: Player, weapon: string): void {
     p.weapon = weapon;
     p.ammo = weaponOf(weapon).magazine;
     p.reloading = false;
-    return null;
   }
 
   private spawnPoint(p: Player): readonly [number, number, number] {
@@ -572,7 +589,7 @@ export class Match {
       const seen = this.hooks.seenPosition(id, t, { x: 0, y: 0, z: 0 });
       targets.push({ id: tid, x: seen.x, y: seen.y, z: seen.z });
     }
-    const muzzle = muzzleOf(p, p.yaw, this._q);
+    const muzzle = muzzleOf(p, p.yaw, this._q, weapon.muzzle);
     const camDir = { x: req.dx / len, y: req.dy / len, z: req.dz / len };
     if (weapon.kind === 'projectile') {
       this.lobProjectile(id, weapon, { x: req.cx, y: req.cy, z: req.cz }, camDir, muzzle, targets);
@@ -606,21 +623,25 @@ export class Match {
   /** Lobs a projectile from the muzzle so its arc passes through what the crosshair points at. */
   private lobProjectile(id: string, w: ProjectileWeapon, camera: Vec3Like, camDir: Vec3Like, muzzle: Vec3Like, targets: ShotTarget[]): void {
     const aim = aimPoint(this.sim, id, camera, camDir, w.aimRange, targets, { x: 0, y: 0, z: 0 });
-    const v = lobVelocity(muzzle, aim, w.speed, w.gravity, { x: 0, y: 0, z: 0 });
-    const proj: Projectile = {
-      id: this.nextProjectileId++,
-      ownerId: id,
-      weaponId: w.id as WeaponId,
-      x: muzzle.x,
-      y: muzzle.y,
-      z: muzzle.z,
-      vx: v.x,
-      vy: v.y,
-      vz: v.z,
-      age: 0,
-    };
-    this.projectiles.push(proj);
-    this.hooks.projectile(proj);
+    const base = lobVelocity(muzzle, aim, w.speed, w.gravity, { x: 0, y: 0, z: 0 });
+    const n = w.pellets ?? 1;
+    for (let i = 0; i < n; i++) {
+      const v = pelletVelocity(base, i, n, w.spread ?? 0, { x: 0, y: 0, z: 0 });
+      const proj: Projectile = {
+        id: this.nextProjectileId++,
+        ownerId: id,
+        weaponId: w.id as WeaponId,
+        x: muzzle.x,
+        y: muzzle.y,
+        z: muzzle.z,
+        vx: v.x,
+        vy: v.y,
+        vz: v.z,
+        age: 0,
+      };
+      this.projectiles.push(proj);
+      this.hooks.projectile(proj);
+    }
   }
 
   /** Flies every projectile one step against live positions (no rewind: they're visible). */
@@ -657,7 +678,7 @@ export class Match {
       const dmg = splashDamage(w, dist);
       if (dmg <= 0) continue;
       const h = Math.hypot(dx, dz) || 1;
-      const push = w.knockback * (dmg / w.splashCentre);
+      const push = w.knockback * (dmg / (w.splashCentre || 1));
       this.damage(tid, dmg, credit, (dx / h) * push, (dz / h) * push);
     }
   }

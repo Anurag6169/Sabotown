@@ -2,6 +2,13 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   CHICKEN_GUN,
+  SWORD,
+  WEAPONS,
+  canUseWeapon,
+  muzzleOf,
+  pelletVelocity,
+  signatureOf,
+  weaponsFor,
   PHYSICS_STEP,
   RAY_GUN,
   createSimWorld,
@@ -137,5 +144,55 @@ describe('beams', () => {
     const shot = resolveBeam(sim, 'a', cam2, toward({ x: 0.5, y: 1.2, z: -4 }, cam2), { x: 0.35, y: 1.25, z: 4 }, RAY_GUN, [hidden]);
     expect(shot?.hitId ?? null).toBeNull();
     expect(shot!.end.z).toBeGreaterThan(0.2);
+  });
+});
+
+describe('signature weapons', () => {
+  it('each belongs to one character, who gets it after the shared guns', () => {
+    const owned = WEAPONS.filter((w) => w.character);
+    expect(owned.map((w) => w.id).sort()).toEqual(
+      ['bajra', 'cigarette', 'ears', 'lollipop', 'phone', 'snot', 'sword', 'syringe'].sort(),
+    );
+    expect(new Set(owned.map((w) => w.character)).size).toBe(owned.length);
+    expect(signatureOf('dumpling')?.id).toBe('lollipop');
+    expect(signatureOf('clucky')).toBeUndefined();
+    expect(weaponsFor('pidge').map((w) => w.id)).toEqual(['blaster', 'chickenGun', 'rayGun', 'bajra']);
+    expect(weaponsFor('clucky').map((w) => w.id)).toEqual(['blaster', 'chickenGun', 'rayGun']);
+    expect(canUseWeapon('sword', 'purrcival')).toBe(true);
+    expect(canUseWeapon('sword', 'mitts')).toBe(false);
+    expect(canUseWeapon('blaster', 'mitts')).toBe(true);
+  });
+
+  it('pellets fan out inside the spread at the same speed, the same way every time', () => {
+    const base = { x: 0, y: 3, z: -20 };
+    const speed = Math.hypot(base.x, base.y, base.z);
+    const spread = (6 * Math.PI) / 180;
+    const dirs = Array.from({ length: 9 }, (_, i) => pelletVelocity(base, i, 9, spread, { x: 0, y: 0, z: 0 }));
+    for (const v of dirs) {
+      expect(Math.hypot(v.x, v.y, v.z)).toBeCloseTo(speed, 6);
+      const cos = (v.x * base.x + v.y * base.y + v.z * base.z) / (speed * speed);
+      expect(Math.acos(Math.min(1, cos))).toBeLessThanOrEqual(spread * 1.05);
+    }
+    // No two pellets share a direction.
+    const keys = new Set(dirs.map((v) => `${v.x.toFixed(3)},${v.y.toFixed(3)}`));
+    expect(keys.size).toBe(9);
+    expect(pelletVelocity(base, 4, 9, spread, { x: 0, y: 0, z: 0 })).toEqual(dirs[4]);
+    expect(pelletVelocity(base, 0, 1, spread, { x: 0, y: 0, z: 0 })).toEqual(base);
+  });
+
+  it('a weapon with no splash radius does no splash damage', () => {
+    expect(splashDamage(SWORD, 0.1)).toBe(0);
+    expect(splashDamage(CHICKEN_GUN, 0)).toBe(CHICKEN_GUN.splashCentre);
+  });
+
+  it('a muzzle offset is turned with the player', () => {
+    const at = { x: 0, y: 1, z: 0 };
+    const nose = muzzleOf(at, 0, { x: 0, y: 0, z: 0 }, [0, 0.46, 0.72]);
+    expect(nose.x).toBeCloseTo(0);
+    expect(nose.y).toBeCloseTo(1.46);
+    expect(nose.z).toBeCloseTo(-0.72); // forward is -Z at yaw 0
+    const turned = muzzleOf(at, Math.PI / 2, { x: 0, y: 0, z: 0 }, [0, 0.46, 0.72]);
+    expect(turned.x).toBeCloseTo(-0.72);
+    expect(turned.z).toBeCloseTo(0);
   });
 });

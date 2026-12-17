@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import {
   EYE_HEIGHT,
   MoveMode,
-  WEAPONS,
+  weaponsFor,
+  pelletVelocity,
   aimPoint,
   castSolid,
   lobVelocity,
@@ -30,7 +31,7 @@ import { now } from '../../systems/time';
 import { useGame } from '../../stores/game';
 import { debugView } from '../../debug/testHook';
 import { spawnTracer } from '../Tracers';
-import { launchLocalEgg } from '../Eggs';
+import { launchLocalProjectile } from '../Projectiles';
 import { showLocalBeam } from '../Beams';
 import { renderedPosition } from './Avatars';
 
@@ -45,6 +46,7 @@ const _look = new THREE.Vector3();
 const _muzzle = { x: 0, y: 0, z: 0 };
 const _aim = { x: 0, y: 0, z: 0 };
 const _vel = { x: 0, y: 0, z: 0 };
+const _pellet = { x: 0, y: 0, z: 0 };
 const _other = new THREE.Vector3();
 const _euler = new THREE.Euler(0, 0, 0, 'YXZ');
 const targets: ShotTarget[] = [];
@@ -75,7 +77,8 @@ export function FightControls() {
 
     // Keys 1–9 pick a gun whenever a swap is allowed (not alive mid-fight; the server checks).
     if (input.weaponKeyQueued) {
-      const w = WEAPONS[input.weaponKeyQueued - 1];
+      const mine = game.roster.find((r) => r.id === game.myId);
+      const w = weaponsFor(mine?.character ?? '')[input.weaponKeyQueued - 1];
       if (w && w.id !== game.weapon && !(game.phase === 'fight' && me.alive)) send('loadout', { weapon: w.id });
       input.weaponKeyQueued = 0;
     }
@@ -132,7 +135,7 @@ export function FightControls() {
       if (id === game.myId || !net.players.get(id)?.alive || !renderedPosition(id, _other)) continue;
       targets.push({ id, x: _other.x, y: _other.y, z: _other.z });
     }
-    muzzleOf(_pos, input.yaw, _muzzle);
+    muzzleOf(_pos, input.yaw, _muzzle, weapon.muzzle);
     if (weapon.kind === 'beam') {
       // Our beam bends the way the server's tick will (the same shared resolveBeam).
       const shot = resolveBeam(net.sim, game.myId, camera.position, _look, _muzzle, weapon, targets);
@@ -143,8 +146,12 @@ export function FightControls() {
       // Our own egg flies at once; the server's launch message claims it (entities/Eggs.tsx).
       aimPoint(net.sim, game.myId, camera.position, _look, weapon.aimRange, targets, _aim);
       lobVelocity(_muzzle, _aim, weapon.speed, weapon.gravity, _vel);
+      const n = weapon.pellets ?? 1;
       for (let i = 0; i < shots; i++) {
-        launchLocalEgg(game.myId, game.weapon, [_muzzle.x, _muzzle.y, _muzzle.z], [_vel.x, _vel.y, _vel.z]);
+        for (let k = 0; k < n; k++) {
+          pelletVelocity(_vel, k, n, weapon.spread ?? 0, _pellet);
+          launchLocalProjectile(game.myId, game.weapon, [_muzzle.x, _muzzle.y, _muzzle.z], [_pellet.x, _pellet.y, _pellet.z]);
+        }
       }
       return;
     }

@@ -6,6 +6,7 @@ import {
   type CharacterId,
   type FaceId,
   type HatId,
+  type ScreenEffect,
   type OutfitId,
   type ItemId,
   type WeaponId,
@@ -36,6 +37,13 @@ export interface CrateSlot {
 
 export interface NetItem extends PlacedItem {
   exploded: boolean;
+}
+
+/** A projectile's effect on the local player's screen: what, in which colour, since when (time() s). */
+export interface ScreenFx {
+  kind: ScreenEffect;
+  colour: string;
+  at: number;
 }
 
 export interface RosterEntry {
@@ -82,6 +90,8 @@ interface GameState {
   weapon: WeaponId;
   /** When an egg last struck the local player (time() seconds), for the yolk on screen. */
   yolkedAt: number;
+  /** The latest thing a projectile did to the local player's screen (Hud ScreenEffects). */
+  screenFx: ScreenFx | null;
   feed: FeedEntry[];
 
   set: (partial: Partial<GameState>) => void;
@@ -107,6 +117,7 @@ export const initialMatch = {
   reloading: false,
   weapon: 'blaster' as WeaponId,
   yolkedAt: 0,
+  screenFx: null as ScreenFx | null,
   feed: [] as FeedEntry[],
 };
 

@@ -13,7 +13,7 @@ import {
 } from '@sabotown/shared';
 import { initialMatch, useGame } from '../stores/game';
 import { spawnRemoteTracer } from '../entities/Tracers';
-import { clearEggs, onEggMessage, onSplatMessage } from '../entities/Eggs';
+import { clearProjectiles, onLaunchMessage, onSplatMessage } from '../entities/Projectiles';
 import { clearBeams, onBeamTick } from '../entities/Beams';
 import { clearZaps } from '../systems/zap';
 import { mirrorState, resetMirror } from './mirror';
@@ -116,7 +116,7 @@ function attach(room: Room): void {
   });
   room.onMessage('feed', (m: { text: string }) => useGame.getState().pushFeed(m.text));
   room.onMessage('error', (m: { text: string }) => useGame.getState().pushFeed(m.text));
-  room.onMessage('egg', (m: Parameters<typeof onEggMessage>[0]) => onEggMessage(m, room.sessionId));
+  room.onMessage('egg', (m: Parameters<typeof onLaunchMessage>[0]) => onLaunchMessage(m, room.sessionId));
   room.onMessage('splat', (m: Parameters<typeof onSplatMessage>[0]) => onSplatMessage(m, room.sessionId));
   room.onMessage('shot', (m: ShotMessage) => {
     // Beam ticks keep a ray gun's beam alive and zap whoever it touches; other shots are tracers.
@@ -135,7 +135,7 @@ function detach(): void {
   for (const c of net.cleanups) c();
   net.cleanups = [];
   net.predict?.dispose();
-  clearEggs();
+  clearProjectiles();
   clearBeams();
   clearZaps();
   net.room = null;

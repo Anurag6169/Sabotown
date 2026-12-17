@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
+  BAJRA,
   BLASTER_DAMAGE_BODY,
   BLASTER_MAGAZINE,
   CHICKEN_GUN,
@@ -281,6 +282,45 @@ describe('combat', () => {
     expect(m.shoot('a', shotAtB)).toBe(true);
     expect(p('b').alive).toBe(false);
     expect(feed.at(-1)).toBe('Ann zapped Bob');
+  });
+
+  it('a character comes with their signature weapon, and no one else can pick it', () => {
+    expect(m.customize('a', { character: 'pidge' })).toBeNull();
+    expect(p('a').weapon).toBe('bajra');
+    expect(p('a').ammo).toBe(BAJRA.magazine);
+    expect(m.setWeapon('b', 'bajra')).toMatch(/Only Pidge/);
+    expect(m.setWeapon('a', 'blaster')).toBeNull(); // shared guns stay open to everyone
+    expect(m.setWeapon('a', 'bajra')).toBeNull();
+    // Changing character drops a signature that isn't yours any more.
+    expect(m.customize('a', { character: 'clucky' })).toBeNull();
+    expect(p('a').weapon).toBe('blaster');
+    // Mid-fight while alive, a shared gun is kept rather than swapped.
+    m.setWeapon('a', 'chickenGun');
+    faceOff();
+    m.customize('a', { character: 'hoss' });
+    expect(p('a').weapon).toBe('chickenGun');
+  });
+
+  it('a handful of bajra throws every grain as its own projectile', () => {
+    m.customize('a', { character: 'pidge' });
+    faceOff();
+    expect(m.shoot('a', shotAtB)).toBe(true);
+    expect(eggs).toBe(BAJRA.pellets);
+    expect(p('a').ammo).toBe(BAJRA.magazine - 1);
+    run(1);
+    const onBob = splats.filter((s) => s.playerId === 'b').length;
+    expect(onBob).toBeGreaterThan(0);
+    expect(p('b').hp).toBe(PLAYER_HP - onBob * BAJRA.damageDirect);
+  });
+
+  it('a thrown sword skewers', () => {
+    m.customize('a', { character: 'purrcival' });
+    faceOff();
+    p('b').hp = 10;
+    expect(m.shoot('a', shotAtB)).toBe(true);
+    run(1);
+    expect(p('b').alive).toBe(false);
+    expect(feed.at(-1)).toBe('Ann skewered Bob');
   });
 
   it('falling off with no recent hit is no one\'s kill', () => {

@@ -9,9 +9,8 @@ import {
   MAX_PLAYERS,
   MIN_PLAYERS_TO_START,
   NAME_MAX_LENGTH,
-  WEAPONS,
+  weaponsFor,
   WIN_SCORE,
-  YOLK_S,
   isCharacterId,
   isFaceId,
   isHatId,
@@ -24,6 +23,7 @@ import { createRoom, joinRoom, leaveRoom, send } from '../net/connection';
 import { colorOf, nameOf, useGame } from '../stores/game';
 import { now } from '../systems/time';
 import { CharacterPreview } from './CharacterPreview';
+import { SCREEN_FX_S } from '../entities/Projectiles';
 
 // Plain HTML over the canvas (r3f-conventions: HUD is not inside <Canvas>).
 
@@ -70,7 +70,7 @@ export function Hud() {
       {phase === 'score' && <RoundSummary />}
       {phase === 'matchOver' && <MatchOver />}
       {(phase === 'pick' || phase === 'place' || phase === 'score') && <Loadout corner />}
-      <Yolk t={t} />
+      <ScreenEffects t={t} />
     </div>
   );
 }
@@ -310,13 +310,20 @@ function DressingRoom() {
 /** Choose your gun (weapons rule 1): in the lobby, between rounds, or with keys 1–9 while dead. */
 function Loadout({ corner = false }: { corner?: boolean }) {
   const weapon = useGame((s) => s.weapon);
+  const character = useGame((s) => s.roster.find((r) => r.id === s.myId)?.character ?? '');
   const info = weaponOf(weapon);
   return (
     <div className={corner ? 'loadout corner interactive' : 'loadout'}>
       <div className="choices" role="group" aria-label="Gun">
-        {WEAPONS.map((w, i) => (
-          <button key={w.id} className={w.id === weapon ? 'chosen' : ''} onClick={() => send('loadout', { weapon: w.id })}>
+        {weaponsFor(character).map((w, i) => (
+          <button
+            key={w.id}
+            className={(w.id === weapon ? 'chosen' : '') + (w.character ? ' signature' : '')}
+            title={w.character ? 'Signature weapon' : undefined}
+            onClick={() => send('loadout', { weapon: w.id })}
+          >
             {i + 1} · {w.name}
+            {w.character ? ' ★' : ''}
           </button>
         ))}
       </div>
@@ -325,11 +332,26 @@ function Loadout({ corner = false }: { corner?: boolean }) {
   );
 }
 
-/** Egg on your face: yolk over the screen after a direct hit, dripping away. */
-function Yolk({ t }: { t: number }) {
-  const at = useGame((s) => s.yolkedAt);
-  if (!at || t - at > YOLK_S) return null;
-  return <div key={at} className="yolk" style={{ animationDuration: `${YOLK_S}s` }} />;
+/**
+ * What a direct hit does to your screen (weapons rule 6): egg yolk dripping, a splash of
+ * rainbow paint, snot, a white camera flash, smoke haze, or the whole view wobbling (dizzy).
+ */
+function ScreenEffects({ t }: { t: number }) {
+  const fx = useGame((s) => s.screenFx);
+  const live = fx && t - fx.at <= SCREEN_FX_S[fx.kind] ? fx : null;
+  const dizzy = live?.kind === 'dizzy';
+  useEffect(() => {
+    document.body.classList.toggle('dizzy', dizzy);
+    return () => document.body.classList.remove('dizzy');
+  }, [dizzy]);
+  if (!live || live.kind === 'dizzy') return null;
+  return (
+    <div
+      key={live.at}
+      className={live.kind === 'yolk' ? 'yolk' : `screen-fx fx-${live.kind}`}
+      style={{ animationDuration: `${SCREEN_FX_S[live.kind]}s`, ['--c' as string]: live.colour }}
+    />
+  );
 }
 
 function PhaseBanner({ t }: { t: number }) {
@@ -418,6 +440,7 @@ function FightHud() {
   const ammo = useGame((s) => s.ammo);
   const reloading = useGame((s) => s.reloading);
   const weapon = useGame((s) => s.weapon);
+  const myCharacter = useGame((s) => s.roster.find((r) => r.id === s.myId)?.character ?? '');
   return (
     <>
       {locked && alive && <div className="crosshair" />}
@@ -434,7 +457,7 @@ function FightHud() {
       {!alive && (
         <div className="dead">
           Respawning…
-          <div className="small">Change gun: {WEAPONS.map((w, i) => `${i + 1} ${w.name}`).join(' · ')}</div>
+          <div className="small">Change gun: {weaponsFor(myCharacter).map((w, i) => `${i + 1} ${w.name}`).join(' · ')}</div>
         </div>
       )}
       {alive && !locked && (

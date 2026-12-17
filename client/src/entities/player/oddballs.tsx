@@ -386,7 +386,7 @@ export function Purrcival({ rig, accent, hat, face, outfit }: ModelProps) {
       {/* Left arm holds the sword upright in front, the blade rising past the ears. */}
       <Limb pts={[[-0.3, -0.06, 0], [-0.3, -0.26, -0.15], [-0.12, -0.2, -0.34]]} w={0.065} c={STEEL} />
       <Ball r={0.08} c={STEEL} p={[-0.12, -0.2, -0.34]} />
-      <group position={[-0.12, -0.2, -0.38]} rotation={[0, 0, 0.05]}>
+      <group ref={rig.held} position={[-0.12, -0.2, -0.38]} rotation={[0, 0, 0.05]}>
         <Cyl rt={0.02} rb={0.02} h={0.14} c="#5a3a22" />
         <Ball r={0.026} c="#d8b45a" p={[0, -0.08, 0]} />
         <Box w={0.22} h={0.03} d={0.035} c="#d8b45a" p={[0, 0.08, 0]} />

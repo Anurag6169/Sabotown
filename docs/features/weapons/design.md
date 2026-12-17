@@ -1,8 +1,8 @@
 # Wacky weapons
 
-**Status:** in progress · **Updated:** 2026-12-17 · [GDD](../../GDD.md) · [Implementation](implementation.md) · [Testing](testing.md)
+**Status:** in progress · **Updated:** 2026-12-18 · [GDD](../../GDD.md) · [Implementation](implementation.md) · [Testing](testing.md)
 
-Silly guns that each change how a fight plays: so far the Blaster, the Clucker (chicken gun) and the Zap-O-Matic (ray gun). Every gun is a joke you can still win with. Serves *Chaos over fairness*. User request: "wacky guns … chicken gun which shoots eggs, ray guns, normal guns, futuristic guns, really weird guns". The base rules for health, hits and kills are in [combat](../combat/design.md).
+Silly guns that each change how a fight plays: the Blaster, the Clucker (chicken gun) and the Zap-O-Matic (ray gun) for everyone, plus one signature weapon per character for eight of the animals. Every gun is a joke you can still win with. Serves *Chaos over fairness*. User request: "wacky guns … chicken gun which shoots eggs, ray guns, normal guns, futuristic guns, really weird guns". The base rules for health, hits and kills are in [combat](../combat/design.md).
 
 ## Rules
 1. **Loadout** ([D-012](../../GDD.md#decisions)): each player picks one gun. You can change it in the lobby, between rounds (pick, place and score phases), or while dead waiting to respawn (keys 1–9 or the buttons); never while alive in a fight. A change refills the magazine.
@@ -17,7 +17,19 @@ Silly guns that each change how a fight plays: so far the Blaster, the Clucker (
    - The beam is a **noodle**: when it would miss, it bends to **cling to the player nearest the crosshair** inside a small cone, as long as they're in range and nothing solid is in the way. Clinging ticks count as body hits; headshots need real aim.
    - Zapped players flicker and jitter like a cartoon electrocution.
    - Short range: the beam fizzles out at its end.
-5. Kills by any gun are weapon kills (+1, [round flow](../round-flow/design.md)); the feed says "blasted", "egged" or "zapped".
+5. **Signature weapons** ([D-015](../../GDD.md#decisions)): eight characters each own one weapon tied to who they are. Only that character can pick it, and choosing the character equips it (mid-fight while alive, only a weapon the new character can't use is swapped, for the Blaster). The shared guns stay open to everyone. User request: "Each of these weapons are related to the characters mentioned". All are thrown projectiles, like eggs:
+   | Character | Weapon | What it does |
+   |---|---|---|
+   | Dumpling | **Rainbow Pop** | A giant rainbow lollipop, its swirl bigger than Dumpling's head, flinging water bombs that cycle through the six rainbow colours; each splashes its colour on walls and on the victim's screen |
+   | Pidge | **Bajra Handful** | A handful of millet grains thrown in a fan of 9 pellets, a short-range shotgun |
+   | Purrcival | **Excalipurr** | Throws the sword it holds, end over end, for one big hit; the sword sticks in walls and Purrcival is empty-pawed until it "fetches another" (reload) |
+   | Noodle | **Sinus Cannon** | Sneezes green snot from the tip of its long nose; slimes walls and drips down the victim's screen |
+   | Mitts | **Ear Yeet** | Throws both its own ears (2 pellets); its head is bare until they grow back (reload) |
+   | Dr. Coo | **Booster Shots** | Rapid, fast, flat syringe darts that stick in walls; a hit makes the victim's view wobble dizzily |
+   | Hoss | **Selfie Flash** | Fires a phone flash: a fast blob of light that bursts on impact and whites out the victim's screen |
+   | Stripes | **Ash Flick** | Lobs a lit cigarette that bursts into a lingering smoke cloud, and a victim's screen fogs over |
+6. **Screen effects:** a direct hit from a weapon with one covers the victim's screen for a moment: yolk (Clucker), paint, snot, flash, dizzy or smoke.
+7. Kills by any gun are weapon kills (+1, [round flow](../round-flow/design.md)); each weapon's feed verb: "blasted", "egged", "zapped", "splashed", "peppered", "skewered", "sneezed on", "eared", "vaccinated", "posted", "smoked".
 
 ## Numbers
 | Name | Value | Unit | What to watch in playtests |
@@ -40,14 +52,31 @@ Silly guns that each change how a fight plays: so far the Blaster, the Clucker (
 | Zap-O-Matic cling cone | 8 | ° from the crosshair | too sticky at close range? |
 | Zap-O-Matic knockback | 1.2 per tick | m/s | enough to shove someone into a trap? |
 
+Signature weapons [ASSUMPTION] (all starting guesses; player HP is 100):
+
+| Weapon | Fire rate /s | Magazine / reload s | Speed m/s / gravity m/s² | Direct HP | Splash (radius m: centre → edge HP) | Knockback m/s | Pellets (spread) | Screen | Watch in playtests |
+|---|---|---|---|---|---|---|---|---|---|
+| Rainbow Pop | 4 | 14 / 2.2 | 26 / 12 | 18 | 1.6: 10 → 3 | 3 | 1 | paint 1.6 s | spammy? |
+| Bajra Handful | 1.4 | 5 / 2 | 30 / 9 | 9 per grain | — | 1 | 9 (6°) | — | 81 HP point blank: too strong close up? |
+| Excalipurr | 1 | 1 / 1.3 | 34 / 6 | 55 | — | 9 | 1 | — | two hits kill: too swingy? |
+| Sinus Cannon | 3 | 10 / 2.5 | 22 / 16 | 22 | 1.2: 8 → 2 | 2 | 1 | snot 2.2 s | snot too blinding? |
+| Ear Yeet | 1.5 | 1 / 1.1 | 28 / 10 | 24 per ear | — | 4 | 2 (2.5°) | — | — |
+| Booster Shots | 5 | 8 / 2 | 50 / 3 | 14 | — | 1 | 1 | dizzy 1.6 s | dizziness nauseating? |
+| Selfie Flash | 2 | 6 / 2.5 | 60 / 0.5 | 16 | 2: 8 → 2 | 1 | 1 | flash 1.1 s | — |
+| Ash Flick | 1.5 | 4 / 2.4 | 24 / 14 | 25 | 2.5: 12 → 4 | 2 | 1 | smoke 2.5 s; cloud lingers 4.5 s | cloud a real cover tool? |
+
 ## Edge cases
 - A target out of reach of the arc gets a 45° lob toward it.
 - Eggs can't hit their own shooter directly, only splash them.
 - Eggs in the air when a fight ends are gone.
 - Changing gun while alive in a fight is refused with a message.
+- Pellets (bajra grains, ears) fan out in a fixed pattern, not at random, so every screen draws them on the same paths; each pellet hits on its own.
+- Changing character to one with a signature in the lobby, between rounds or while dead equips it; changing to another character drops a signature that isn't theirs.
 - The beam clings to one player at a time: the one nearest the crosshair. Cover between the gun and that player stops the cling, and the beam ends at the wall.
 
 ## Open questions
 - Next guns (ideas from the user): futuristic guns, "really weird" guns.
+- [ASSUMPTION] Signature weapons are exclusive to their character and auto-equipped (the user said each is "related to" its character); every number in the signature table.
+- [ASSUMPTION] Smoke clouds only block sight; they do no damage over time.
 - [ASSUMPTION] Splash hurts the shooter; [ASSUMPTION] no headshots for eggs.
 - [ASSUMPTION] The Zap-O-Matic's noodle clinging (the user asked for "ray guns" with no details); [ASSUMPTION] another player standing in the bent beam's path isn't hit.

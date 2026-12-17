@@ -13,7 +13,7 @@ import { Avatars } from './entities/player/Avatars';
 import { FightControls } from './entities/player/FightControls';
 import { Traps } from './entities/traps/Traps';
 import { Tracers } from './entities/Tracers';
-import { Eggs } from './entities/Eggs';
+import { Projectiles } from './entities/Projectiles';
 import { Beams } from './entities/Beams';
 import { Hud } from './ui/Hud';
 import { NetDriver } from './net/NetDriver';
@@ -62,7 +62,7 @@ export function App() {
           <Avatars />
           <Placement />
           <Tracers />
-          <Eggs />
+          <Projectiles />
           <Beams />
         </Suspense>
         <Post />

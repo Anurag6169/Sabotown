@@ -19,6 +19,7 @@ import {
   type SimWorld,
   type Vec3Like,
 } from './sim';
+import type { CharacterId } from './characters';
 
 // The guns (docs/features/weapons/design.md). Each player picks one as their loadout; the
 // server checks fire rate, ammo and hits with these numbers, the client paces and draws with
@@ -34,6 +35,13 @@ interface WeaponBase {
   fireRate: number;
   magazine: number;
   reloadS: number;
+  /**
+   * A signature weapon belongs to one character: only they can pick it, and picking the
+   * character equips it. Leave out for guns anyone can use.
+   */
+  character?: CharacterId;
+  /** Where shots start, if not the usual gun position: [right, up, forward] from the capsule centre, m. */
+  muzzle?: readonly [number, number, number];
 }
 
 /** Instant shots decided by a ray (sim.ts resolveShot). */
@@ -67,7 +75,18 @@ export interface ProjectileWeapon extends WeaponBase {
   knockback: number;
   /** How far the crosshair's aim point can be for the arc to be solved, m. */
   aimRange: number;
+  /** Projectiles per shot, fanned out in a fixed pattern (pelletVelocity); 1 when left out. */
+  pellets?: number;
+  /** How far the fan reaches from the aim, radians. */
+  spread?: number;
+  /**
+   * What a direct hit does to the victim's screen (client effect): yolk, rainbow paint, snot,
+   * a camera flash, dizziness or smoke. Left out: nothing.
+   */
+  screen?: ScreenEffect;
 }
+
+export type ScreenEffect = 'yolk' | 'paint' | 'snot' | 'flash' | 'dizzy' | 'smoke';
 
 /**
  * A held beam: while the trigger is down it checks for hits `fireRate` times a second, each
@@ -120,6 +139,7 @@ export const CHICKEN_GUN: ProjectileWeapon = {
   splashEdge: 5,
   knockback: 6,
   aimRange: 60,
+  screen: 'yolk',
 };
 
 export const RAY_GUN: BeamWeapon = {
@@ -138,12 +158,219 @@ export const RAY_GUN: BeamWeapon = {
   clingCone: (8 * Math.PI) / 180,
 };
 
-export const WEAPONS = [BLASTER, CHICKEN_GUN, RAY_GUN] as const;
+// ------------------------------------------------------------------ signature weapons
+// One per character who has one (docs/features/weapons/design.md rule 5). All thrown or lobbed.
+
+/** The rainbow paint colours the Rainbow Pop cycles through, one per shot (by projectile id). */
+export const RAINBOW = ['#ff4d5e', '#ff9f1c', '#ffe14d', '#4cd964', '#3aa0ff', '#9b5cff'] as const;
+
+export const LOLLIPOP: ProjectileWeapon = {
+  id: 'lollipop',
+  name: 'Rainbow Pop',
+  blurb: "Dumpling's giant swirly lollipop. Each lick fires a water bomb in the next colour of the rainbow.",
+  verb: 'splashed',
+  character: 'dumpling',
+  kind: 'projectile',
+  fireRate: 4,
+  magazine: 14,
+  reloadS: 2.2,
+  speed: 26,
+  gravity: 12,
+  radius: 0.14,
+  lifeS: 3,
+  damageDirect: 18,
+  splashRadius: 1.6,
+  splashCentre: 10,
+  splashEdge: 3,
+  knockback: 3,
+  aimRange: 50,
+  screen: 'paint',
+};
+
+export const BAJRA: ProjectileWeapon = {
+  id: 'bajra',
+  name: 'Bajra Handful',
+  blurb: "Pidge's lunch, thrown in faces: a fistful of millet that sprays wide. Brutal up close.",
+  verb: 'peppered',
+  character: 'pidge',
+  kind: 'projectile',
+  fireRate: 1.4,
+  magazine: 5,
+  reloadS: 2,
+  speed: 30,
+  gravity: 9,
+  radius: 0.05,
+  lifeS: 0.9,
+  damageDirect: 9,
+  splashRadius: 0,
+  splashCentre: 0,
+  splashEdge: 0,
+  knockback: 1,
+  aimRange: 25,
+  pellets: 9,
+  spread: (6 * Math.PI) / 180,
+};
+
+export const SWORD: ProjectileWeapon = {
+  id: 'sword',
+  name: 'Excalipurr',
+  blurb: "Purrcival's sword, thrown end over end. One throw, a big hit, then a moment to fetch another.",
+  verb: 'skewered',
+  character: 'purrcival',
+  // Leaves from the sword Purrcival holds upright in front of its chest (left paw).
+  muzzle: [-0.12, 0.45, 0.4],
+  kind: 'projectile',
+  fireRate: 1,
+  magazine: 1,
+  reloadS: 1.3,
+  speed: 34,
+  gravity: 6,
+  radius: 0.14,
+  lifeS: 2.5,
+  damageDirect: 55,
+  splashRadius: 0,
+  splashCentre: 0,
+  splashEdge: 0,
+  knockback: 9,
+  aimRange: 80,
+};
+
+export const SNOT: ProjectileWeapon = {
+  id: 'snot',
+  name: 'Sinus Cannon',
+  blurb: "Noodle's nose is very long and very full. Lobs green blobs that goo up the victim's screen.",
+  verb: 'sneezed on',
+  character: 'noodle',
+  kind: 'projectile',
+  fireRate: 3,
+  magazine: 10,
+  reloadS: 2.5,
+  speed: 22,
+  gravity: 16,
+  radius: 0.1,
+  lifeS: 3,
+  damageDirect: 22,
+  splashRadius: 1.2,
+  splashCentre: 8,
+  splashEdge: 2,
+  knockback: 2,
+  aimRange: 40,
+  screen: 'snot',
+  // The tip of Noodle's nose.
+  muzzle: [0, 0.46, 0.72],
+};
+
+export const EARS: ProjectileWeapon = {
+  id: 'ears',
+  name: 'Ear Yeet',
+  blurb: 'Mitts throws both ears at once. They grow back. Nobody knows how.',
+  verb: 'eared',
+  character: 'mitts',
+  kind: 'projectile',
+  fireRate: 1.5,
+  magazine: 1,
+  reloadS: 1.1,
+  speed: 28,
+  gravity: 10,
+  radius: 0.1,
+  lifeS: 2.5,
+  damageDirect: 24,
+  splashRadius: 0,
+  splashCentre: 0,
+  splashEdge: 0,
+  knockback: 4,
+  aimRange: 60,
+  pellets: 2,
+  spread: (2.5 * Math.PI) / 180,
+  // From the top of Mitts's head.
+  muzzle: [0, 0.6, 0],
+};
+
+export const SYRINGE: ProjectileWeapon = {
+  id: 'syringe',
+  name: 'Booster Shots',
+  blurb: "Dr. Coo's syringes, thrown like darts. Fast and nearly straight; a hit leaves you dizzy.",
+  verb: 'vaccinated',
+  character: 'drcoo',
+  kind: 'projectile',
+  fireRate: 5,
+  magazine: 8,
+  reloadS: 2,
+  speed: 50,
+  gravity: 3,
+  radius: 0.06,
+  lifeS: 1.5,
+  damageDirect: 14,
+  splashRadius: 0,
+  splashCentre: 0,
+  splashEdge: 0,
+  knockback: 1,
+  aimRange: 75,
+  screen: 'dizzy',
+};
+
+export const PHONE: ProjectileWeapon = {
+  id: 'phone',
+  name: 'Selfie Flash',
+  blurb: "Hoss's phone fires camera flashes. A direct hit whites out the victim's screen. Posted.",
+  verb: 'posted',
+  character: 'hoss',
+  kind: 'projectile',
+  fireRate: 2,
+  magazine: 6,
+  reloadS: 2.5,
+  speed: 60,
+  gravity: 0.5,
+  radius: 0.15,
+  lifeS: 0.8,
+  damageDirect: 16,
+  splashRadius: 2,
+  splashCentre: 8,
+  splashEdge: 2,
+  knockback: 1,
+  aimRange: 48,
+  screen: 'flash',
+};
+
+export const CIGARETTE: ProjectileWeapon = {
+  id: 'cigarette',
+  name: 'Ash Flick',
+  blurb: 'Stripes flicks a lit cigarette. It bursts into a cloud of smoke that hangs around. Gross.',
+  verb: 'smoked',
+  character: 'stripes',
+  kind: 'projectile',
+  fireRate: 1.5,
+  magazine: 4,
+  reloadS: 2.4,
+  speed: 24,
+  gravity: 14,
+  radius: 0.06,
+  lifeS: 3,
+  damageDirect: 25,
+  splashRadius: 2.5,
+  splashCentre: 12,
+  splashEdge: 4,
+  knockback: 2,
+  aimRange: 45,
+  screen: 'smoke',
+};
+
+export const WEAPONS = [BLASTER, CHICKEN_GUN, RAY_GUN, LOLLIPOP, BAJRA, SWORD, SNOT, EARS, SYRINGE, PHONE, CIGARETTE] as const;
 export type WeaponId = (typeof WEAPONS)[number]['id'];
 
 export const isWeaponId = (v: unknown): v is WeaponId => WEAPONS.some((w) => w.id === v);
 /** The weapon for an id; unknown ids get the blaster. */
 export const weaponOf = (id: string): Weapon => WEAPONS.find((w) => w.id === id) ?? BLASTER;
+
+/** The signature weapon of a character, if it has one. */
+export const signatureOf = (character: string): Weapon | undefined => WEAPONS.find((w) => w.character === character);
+/** Whether a character may use a weapon: anyone for shared guns, only its owner for a signature. */
+export const canUseWeapon = (weaponId: string, character: string): boolean => {
+  const w = WEAPONS.find((x) => x.id === weaponId);
+  return !!w && (!w.character || w.character === character);
+};
+/** The guns a character can pick, shared ones first, in loadout order (keys 1-9). */
+export const weaponsFor = (character: string): Weapon[] => WEAPONS.filter((w) => !w.character || w.character === character);
 
 /** How long a direct egg hit covers the victim's screen in yolk, s (client effect). */
 export const YOLK_S = 1.5;
@@ -326,7 +553,7 @@ export function stepProjectile(
 
 /** Splash damage at a horizontal-and-vertical distance from the impact, or 0 outside. */
 export function splashDamage(w: ProjectileWeapon, distance: number): number {
-  if (distance > w.splashRadius) return 0;
+  if (w.splashRadius <= 0 || distance > w.splashRadius) return 0;
   const t = distance / w.splashRadius;
   return Math.round(w.splashCentre + (w.splashEdge - w.splashCentre) * t);
 }
@@ -351,5 +578,30 @@ export function aimPoint(
   out.x = camera.x + dir.x * dist;
   out.y = camera.y + dir.y * dist;
   out.z = camera.z + dir.z * dist;
+  return out;
+}
+
+/**
+ * The launch velocity of pellet `i` of `n`: `base` turned by a fixed fan pattern (a sunflower
+ * spiral inside `spread` radians), same speed. Fixed, not random, so the shooter's own copy
+ * flies exactly where the server's does.
+ */
+export function pelletVelocity(base: Vec3Like, i: number, n: number, spread: number, out: Vec3Like): Vec3Like {
+  const speed = Math.hypot(base.x, base.y, base.z);
+  if (n <= 1 || spread <= 0 || speed < 1e-6) {
+    out.x = base.x;
+    out.y = base.y;
+    out.z = base.z;
+    return out;
+  }
+  const yaw = Math.atan2(base.x, base.z);
+  const pitch = Math.asin(Math.max(-1, Math.min(1, base.y / speed)));
+  const a = i * 2.39996323; // the golden angle
+  const rr = spread * Math.sqrt((i + 0.5) / n);
+  const y2 = yaw + (rr * Math.cos(a)) / Math.max(0.2, Math.cos(pitch));
+  const p2 = pitch + rr * Math.sin(a);
+  out.x = Math.sin(y2) * Math.cos(p2) * speed;
+  out.y = Math.sin(p2) * speed;
+  out.z = Math.cos(y2) * Math.cos(p2) * speed;
   return out;
 }

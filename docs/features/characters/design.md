@@ -41,7 +41,7 @@ Silly playable characters and hats, picked in the lobby. They are pure looks: ev
    Every piece fits every character. A piece a character already has built in (Pugsy's briefs and dog tag, Purrcival's cape) changes nothing; picked shades or heart specs replace Spike's own sunglasses.
 3. Players pick in the lobby's dressing room: a preview of themselves on a little lit stage, rocking side to side; arrows beside it step through the characters; tabs for Character, Hat, Face and Outfit; a *Surprise me* button picks a random look. Everyone sees everyone's pick. The whole look is remembered for next time.
 4. New players start as a different character per join slot, with no hat.
-5. Characters can be changed in any phase; it never changes the rules or the hitbox.
+5. Characters can be changed in any phase; it never changes the hitbox. Eight characters come with a **signature weapon** only they can use, equipped when they're chosen ([weapons](../weapons/design.md) rule 5).
 6. **Animation** is procedural from movement: run cycle and bob from speed, lean into a sprint, tuck legs and flail arms in the air, lean back on slides, tilt off the wall on wall-runs, squash on landing, white flash when hit. The gun arm always points where the gun points.
 7. **Posed arms:** Hoss, Purrcival and Lumpy hold their left arm (Lumpy both arms) in a fixed pose, so the phone, the sword and the clasped hands stay where the photos have them. Lumpy's gun floats by its side.
 8. **Quirks:** tails wag (faster at a run), Dumpling's belly breathes, Mitts's ears hop off and flip when it's hit. In the lobby preview the ears pop every few seconds to show off.

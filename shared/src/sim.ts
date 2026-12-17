@@ -197,10 +197,14 @@ export function rayCapsule(o: Vec3Like, d: Vec3Like, c: Vec3Like, halfHeight = C
 }
 
 /** Where a player's shots leave from: the muzzle, beside and above the capsule centre. */
-export function muzzleOf(p: Vec3Like, yaw: number, out: Vec3Like): Vec3Like {
-  out.x = p.x + Math.cos(yaw) * MUZZLE_OFFSET[0];
-  out.y = p.y + MUZZLE_OFFSET[1];
-  out.z = p.z - Math.sin(yaw) * MUZZLE_OFFSET[0];
+export function muzzleOf(p: Vec3Like, yaw: number, out: Vec3Like, offset?: readonly [number, number, number]): Vec3Like {
+  const right = offset ? offset[0] : MUZZLE_OFFSET[0];
+  const up = offset ? offset[1] : MUZZLE_OFFSET[1];
+  const forward = offset ? offset[2] : 0;
+  // Facing -Z at yaw 0: right is (cos, 0, -sin), forward is (-sin, 0, -cos).
+  out.x = p.x + Math.cos(yaw) * right - Math.sin(yaw) * forward;
+  out.y = p.y + up;
+  out.z = p.z - Math.sin(yaw) * right - Math.cos(yaw) * forward;
   return out;
 }
 

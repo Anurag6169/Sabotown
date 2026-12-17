@@ -91,7 +91,7 @@ export class ArenaRoom extends Room<{ state: ArenaState; input: MoveInput }> {
       projectile: (p) =>
         this.broadcast('egg', { id: p.id, by: p.ownerId, w: p.weaponId, p: [p.x, p.y, p.z], v: [p.vx, p.vy, p.vz] }),
       splat: (p, hit) =>
-        this.broadcast('splat', { id: p.id, by: p.ownerId, p: [hit.x, hit.y, hit.z], n: [hit.nx, hit.ny, hit.nz], hit: hit.playerId ?? '' }),
+        this.broadcast('splat', { id: p.id, by: p.ownerId, w: p.weaponId, p: [hit.x, hit.y, hit.z], n: [hit.nx, hit.ny, hit.nz], hit: hit.playerId ?? '' }),
       seenPosition: (shooter: string, target: Player, out: Vec3Like) => {
         // Rewind only on a fresh stamp: a client that stopped sending inputs has a stale view.
         const last = this.lastInputAt.get(shooter) ?? -1;

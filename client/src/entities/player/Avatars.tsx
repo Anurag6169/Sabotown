@@ -11,6 +11,8 @@ import { useGame, type RosterEntry } from '../../stores/game';
 import { CharacterModel, useRig } from './models';
 import { animateExtras } from './extras';
 import { Toon, toonGradient } from '../../scene/toon';
+import { CigaretteModel, SyringeModel } from '../Projectiles';
+import { RAINBOW } from '@sabotown/shared';
 
 // Every player's body, drawn from the server state: the local one from its reconciler
 // (predicted), the others from Predict's interpolation. Pure visuals; no physics here.
@@ -155,10 +157,145 @@ export function RayGunModel() {
   );
 }
 
+let swirl: THREE.CanvasTexture | null = null;
+
+/** The lollipop's rainbow swirl: six colour arms spiralling in, with a white candy line. */
+function swirlTexture(): THREE.CanvasTexture {
+  if (swirl) return swirl;
+  const n = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = n;
+  const g = c.getContext('2d')!;
+  const R = n / 2;
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, n, n);
+  for (let k = 0; k < RAINBOW.length; k++) {
+    g.fillStyle = RAINBOW[k]!;
+    for (let t = 0; t <= 1; t += 0.002) {
+      const a = t * Math.PI * 5 + (k * Math.PI * 2) / RAINBOW.length;
+      const r = t * R;
+      g.beginPath();
+      g.arc(R + Math.cos(a) * r, R + Math.sin(a) * r, 4 + t * R * 0.2, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  g.strokeStyle = '#ffffffcc';
+  g.lineWidth = 3;
+  g.beginPath();
+  for (let t = 0; t <= 1; t += 0.004) {
+    const a = t * Math.PI * 5 + Math.PI / 6;
+    const r = t * R;
+    if (t === 0) g.moveTo(R, R);
+    else g.lineTo(R + Math.cos(a) * r, R + Math.sin(a) * r);
+  }
+  g.stroke();
+  swirl = new THREE.CanvasTexture(c);
+  swirl.colorSpace = THREE.SRGBColorSpace;
+  return swirl;
+}
+
+/** How big the lollipop's swirl is, m: bigger than Dumpling's head, on purpose. */
+const LOLLIPOP_R = 0.34;
+
+/** Dumpling's Rainbow Pop: a giant swirly disc on a stick, held up beside the head. */
+function LollipopModel() {
+  return (
+    <group position={[0, 0.05, 0.05]}>
+      <mesh position={[0, 0.2, 0]} castShadow>
+        <cylinderGeometry args={[0.018, 0.018, 0.5, 8]} />
+        <Toon color="#fbf7f0" />
+      </mesh>
+      <group position={[0, 0.45 + LOLLIPOP_R, 0]}>
+        {[1, -1].map((side) => (
+          <mesh key={side} position={[0, 0, side * -0.031]} rotation={[0, side > 0 ? Math.PI : 0, 0]}>
+            <circleGeometry args={[LOLLIPOP_R, 48]} />
+            <Toon color="#ffffff" map={swirlTexture()} />
+          </mesh>
+        ))}
+        <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
+          <cylinderGeometry args={[LOLLIPOP_R, LOLLIPOP_R, 0.06, 48, 1, true]} />
+          <Toon color="#ff9fcf" side={THREE.DoubleSide} />
+        </mesh>
+        {/* A shine on the candy. */}
+        <mesh position={[LOLLIPOP_R * 0.4, LOLLIPOP_R * 0.45, -0.035]}>
+          <circleGeometry args={[LOLLIPOP_R * 0.12, 12]} />
+          <meshBasicMaterial color="#ffffff" transparent opacity={0.7} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+/** Pidge's handful of bajra: a cupped hand heaped with pearl millet. */
+const GRAINS: [number, number, number][] = Array.from({ length: 22 }, (_, i) => {
+  const a = i * 2.4;
+  const r = 0.075 * Math.sqrt((i + 0.5) / 22);
+  return [Math.cos(a) * r, 0.03 + (0.075 - r) * 0.6, Math.sin(a) * r];
+});
+function BajraModel() {
+  return (
+    <group position={[0, -0.03, 0.1]}>
+      <mesh rotation={[Math.PI, 0, 0]} castShadow>
+        <sphereGeometry args={[0.1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        <Toon color="#7a8394" side={THREE.DoubleSide} fur />
+      </mesh>
+      {GRAINS.map((p, i) => (
+        <mesh key={i} position={p}>
+          <sphereGeometry args={[0.017, 6, 5]} />
+          <Toon color={i % 3 ? '#b9a46a' : '#9c9a74'} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/** Hoss's phone, back to the target: camera lens and a flash that glows. */
+function PhoneModel() {
+  return (
+    <group position={[0, 0.05, 0.1]}>
+      <mesh castShadow>
+        <boxGeometry args={[0.1, 0.19, 0.016]} />
+        <Toon color="#2a2d36" />
+      </mesh>
+      <mesh position={[0, 0, 0.0085]}>
+        <boxGeometry args={[0.09, 0.17, 0.002]} />
+        <Toon color="#7fd0ff" emissive="#4ab0ff" emissiveIntensity={0.8} />
+      </mesh>
+      <mesh position={[-0.025, 0.065, -0.01]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.014, 0.014, 0.006, 12]} />
+        <Toon color="#15161c" />
+      </mesh>
+      <mesh position={[0.0, 0.065, -0.01]}>
+        <sphereGeometry args={[0.008, 8, 6]} />
+        <Toon color="#fff6c8" emissive="#fff0a0" emissiveIntensity={2} />
+      </mesh>
+    </group>
+  );
+}
+
 /** The gun in a player's hand for their loadout; the Blaster for anything unknown. */
 function GunModel({ weapon }: { weapon: string }) {
   if (weapon === 'chickenGun') return <ChickenGunModel />;
   if (weapon === 'rayGun') return <RayGunModel />;
+  if (weapon === 'lollipop') return <LollipopModel />;
+  if (weapon === 'bajra') return <BajraModel />;
+  if (weapon === 'phone') return <PhoneModel />;
+  // Thrown things are built along +Z: turn them to point forward.
+  if (weapon === 'syringe')
+    return (
+      <group rotation={[0, Math.PI, 0]} position={[0, 0, 0.1]}>
+        <SyringeModel />
+      </group>
+    );
+  if (weapon === 'cigarette')
+    return (
+      <group rotation={[0, Math.PI, 0]} position={[0, 0, 0.15]}>
+        <CigaretteModel />
+      </group>
+    );
+  // Snot comes out of Noodle's nose, Mitts throws its own ears and Purrcival's sword is the
+  // one already in its paw (rig.held): nothing extra in the hand.
+  if (weapon === 'snot' || weapon === 'ears' || weapon === 'sword') return null;
   return (
     <>
       <mesh geometry={gun} material={gunMaterial} castShadow />
@@ -268,6 +405,9 @@ function Avatar({ entry }: { entry: RosterEntry }) {
     }
     // The gun arm cancels the body's lean so it keeps pointing where the gun points.
     if (rig.armR.current) rig.armR.current.rotation.x = -Math.PI / 2 + 0.15 - a.lean;
+    // A thrown sword or pair of ears is gone until the reload brings a new one.
+    if (rig.pop.current) rig.pop.current.visible = !(entry.weapon === 'ears' && p.reloading);
+    if (rig.held.current) rig.held.current.visible = !(entry.weapon === 'sword' && p.reloading);
     if (gunRef.current) {
       gunRef.current.position.y = MUZZLE_OFFSET[1] - 0.08 + bob - a.drop * 0.8;
       gunRef.current.rotation.z = a.roll * 0.5;
