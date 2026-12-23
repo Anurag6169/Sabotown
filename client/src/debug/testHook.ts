@@ -38,6 +38,8 @@ export interface SabotownTestState {
   items: NetItem[];
   roster: RosterEntry[];
   winner: string | null;
+  practice: boolean;
+  botLevel: string;
   /** The local player as drawn (predicted), plus HUD values. */
   player: {
     x: number;
@@ -152,6 +154,8 @@ export function installTestHook(): void {
         items: g.items,
         roster: g.roster,
         winner: g.winner,
+        practice: g.practice,
+        botLevel: g.botLevel,
         player: {
           ...debugView.player,
           hp: g.hp,

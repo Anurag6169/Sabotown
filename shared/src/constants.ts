@@ -117,3 +117,10 @@ export const POINTS = {
 export const PLACEMENT_GRID = 0.5;
 export const SPAWN_NO_PLACE_RADIUS = 3;
 export const ITEM_CAP = 40;
+
+// --- Practice bots (docs/features/bots/design.md) ---
+export const BOT_LEVELS = ['easy', 'normal', 'hard'] as const;
+export type BotLevel = (typeof BOT_LEVELS)[number];
+export const isBotLevel = (v: unknown): v is BotLevel => BOT_LEVELS.includes(v as BotLevel);
+/** Bots in a practice room: 1 to this many. */
+export const MAX_BOTS = MAX_PLAYERS - 1;

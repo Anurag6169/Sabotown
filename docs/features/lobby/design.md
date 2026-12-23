@@ -5,7 +5,7 @@
 How friends get into the same match: one of them creates a room and reads out a short code, the others type it in. No accounts, no server browser. Serves *Short rounds, fast comebacks*: from link to first round in under a minute.
 
 ## Rules
-1. A player types a name (blank becomes "Player") and either **creates a room** or **joins one by code**.
+1. A player types a name (blank becomes "Player") and either **creates a room**, **joins one by code**, or starts **practice vs bots** ([bots](../bots/design.md)).
 2. Creating a room gives it a **4-letter code** (letters only, no I or O). The code is the room's id.
 3. A room holds **2–4 players**, humans only ([D-007](../../GDD.md#decisions)). The first player in is the **host**; if the host leaves, the next player in becomes host.
 4. The lobby shows the code, everyone in the room with their colour, and who is host. Only the host sees **Start match**, enabled once 2 players are in.

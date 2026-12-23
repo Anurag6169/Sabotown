@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import {
+  type BotLevel,
   BLASTER_MAGAZINE,
   PLAYER_COLORS,
   PLAYER_HP,
@@ -59,6 +60,8 @@ export interface RosterEntry {
   score: number;
   roundPoints: number;
   holding: ItemId | null;
+  /** A practice bot played by the server. */
+  bot: boolean;
 }
 
 interface GameState {
@@ -80,6 +83,9 @@ interface GameState {
   items: NetItem[];
   roster: RosterEntry[];
   winner: string | null;
+  /** One human plus server-played bots. */
+  practice: boolean;
+  botLevel: BotLevel;
 
   // Local player HUD (mirrored)
   hp: number;
@@ -111,6 +117,8 @@ export const initialMatch = {
   items: [] as NetItem[],
   roster: [] as RosterEntry[],
   winner: null as string | null,
+  practice: false,
+  botLevel: 'normal' as BotLevel,
   hp: PLAYER_HP,
   alive: true,
   ammo: BLASTER_MAGAZINE,

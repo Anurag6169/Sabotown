@@ -7,6 +7,7 @@ import {
   stepMove,
   syncTraps,
   weaponOf,
+  type BotLevel,
   type MoveCommand,
   type MoveState,
   type SimWorld,
@@ -174,6 +175,9 @@ function friendlyError(e: unknown): string {
 }
 
 export const createRoom = (name: string) => connect(() => net.client.create('arena', { name }));
+/** A practice room: just you and the server's bots. */
+export const createPractice = (name: string, bots: number, level: BotLevel) =>
+  connect(() => net.client.create('arena', { name, practice: true, bots, level }));
 export const joinRoom = (code: string, name: string) =>
   connect(() => net.client.joinById(code.trim().toUpperCase(), { name }));
 

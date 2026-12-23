@@ -5,21 +5,25 @@ import {
   FACES,
   HATS,
   OUTFITS,
+  BOT_LEVELS,
   ITEMS,
+  MAX_BOTS,
   MAX_PLAYERS,
   MIN_PLAYERS_TO_START,
   NAME_MAX_LENGTH,
   weaponsFor,
   WIN_SCORE,
+  isBotLevel,
   isCharacterId,
   isFaceId,
   isHatId,
   isOutfitId,
+  type BotLevel,
   type ItemId,
   weaponOf,
 } from '@sabotown/shared';
 import { KILL_FEED_LIFETIME_S } from '../config';
-import { createRoom, joinRoom, leaveRoom, send } from '../net/connection';
+import { createPractice, createRoom, joinRoom, leaveRoom, send } from '../net/connection';
 import { colorOf, nameOf, useGame } from '../stores/game';
 import { now } from '../systems/time';
 import { CharacterPreview } from './CharacterPreview';
@@ -88,7 +92,25 @@ const RULES = (
 
 const savedName = () => localStorage.getItem('sabotown.name') ?? '';
 
-/** Not in a room yet: pick a name, then create a room or join one by code. */
+const PRACTICE_KEY = 'sabotown.practice';
+const LEVEL_LABEL: Record<BotLevel, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
+
+/** Bot count and skill from last time (practice mode). */
+function savedPractice(): { bots: number; level: BotLevel } {
+  try {
+    const v = JSON.parse(localStorage.getItem(PRACTICE_KEY) ?? '{}') as Record<string, unknown>;
+    const bots = typeof v.bots === 'number' && v.bots >= 1 && v.bots <= MAX_BOTS ? Math.round(v.bots) : MAX_BOTS;
+    return { bots, level: isBotLevel(v.level) ? v.level : 'normal' };
+  } catch {
+    return { bots: MAX_BOTS, level: 'normal' };
+  }
+}
+
+function savePractice(p: Partial<{ bots: number; level: BotLevel }>): void {
+  localStorage.setItem(PRACTICE_KEY, JSON.stringify({ ...savedPractice(), ...p }));
+}
+
+/** Not in a room yet: pick a name, then practise against bots, create a room or join one by code. */
 function Connect() {
   const conn = useGame((s) => s.conn);
   const error = useGame((s) => s.error);
@@ -123,6 +145,16 @@ function Connect() {
               }}
             >
               Create room
+            </button>
+            <button
+              disabled={busy}
+              onClick={() => {
+                remember();
+                const p = savedPractice();
+                void createPractice(name, p.bots, p.level);
+              }}
+            >
+              Practice vs bots
             </button>
           </div>
           <form
@@ -177,6 +209,7 @@ function Lobby() {
   const roster = useGame((s) => s.roster);
   const hostId = useGame((s) => s.hostId);
   const myId = useGame((s) => s.myId);
+  const practice = useGame((s) => s.practice);
   const isHost = hostId === myId;
   const enough = roster.length >= MIN_PLAYERS_TO_START;
   return (
@@ -184,17 +217,29 @@ function Lobby() {
       <div className="lobby">
         <div className="connect">
           <h1>Sabotown</h1>
-          <p>
-            Room code <b className="room-code">{code}</b>
-          </p>
-          <p className="small">Friends join with this code ({roster.length}/{MAX_PLAYERS} players)</p>
+          {practice ? (
+            <>
+              <p>
+                <b>Practice</b> against bots
+              </p>
+              <BotSettings />
+            </>
+          ) : (
+            <>
+              <p>
+                Room code <b className="room-code">{code}</b>
+              </p>
+              <p className="small">Friends join with this code ({roster.length}/{MAX_PLAYERS} players)</p>
+            </>
+          )}
           <ul className="players">
             {roster.map((r) => (
               <li key={r.id}>
                 <span className="swatch" style={{ background: r.color }} />
                 {r.name}
                 <em> {CHARACTERS.find((c) => c.id === r.character)?.name}</em>
-                {r.id === hostId && <em> · host</em>}
+                {r.bot && <em className="bot-tag"> · bot</em>}
+                {r.id === hostId && !practice && <em> · host</em>}
                 {r.id === myId && <em> (you)</em>}
               </li>
             ))}
@@ -214,6 +259,48 @@ function Lobby() {
         </div>
         <DressingRoom />
       </div>
+    </div>
+  );
+}
+
+/** Practice only: how many bots and how good they are. Saved for next time. */
+function BotSettings() {
+  const bots = useGame((s) => s.roster.filter((r) => r.bot).length);
+  const level = useGame((s) => s.botLevel);
+  return (
+    <div className="bot-settings">
+      <p className="small gfx" role="group" aria-label="Bots">
+        Bots{' '}
+        {Array.from({ length: MAX_BOTS }, (_, i) => i + 1).map((n) => (
+          <button
+            key={n}
+            className={bots === n ? 'picked' : ''}
+            aria-pressed={bots === n}
+            onClick={() => {
+              savePractice({ bots: n });
+              send('bots', { count: n });
+            }}
+          >
+            {n}
+          </button>
+        ))}
+      </p>
+      <p className="small gfx" role="group" aria-label="Difficulty">
+        Difficulty{' '}
+        {BOT_LEVELS.map((l) => (
+          <button
+            key={l}
+            className={level === l ? 'picked' : ''}
+            aria-pressed={level === l}
+            onClick={() => {
+              savePractice({ level: l });
+              send('bots', { level: l });
+            }}
+          >
+            {LEVEL_LABEL[l]}
+          </button>
+        ))}
+      </p>
     </div>
   );
 }
@@ -529,10 +616,12 @@ function MatchOver() {
   const winner = useGame((s) => s.winner);
   const myId = useGame((s) => s.myId);
   const isHost = useGame((s) => s.hostId === s.myId);
+  const practice = useGame((s) => s.practice);
   return (
     <div className="overlay interactive">
       <div>
         <h1>{winner === myId ? 'You win!' : `${nameOf(winner ?? '')} wins`}</h1>
+        {practice && isHost && <BotSettings />}
         {isHost ? (
           <button className="primary" onClick={() => send('start')}>
             Play again

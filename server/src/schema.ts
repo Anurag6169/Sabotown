@@ -52,6 +52,8 @@ export const Player = schema(
     roundPoints: t.int16(),
     /** Item picked this round and not placed yet ('' = none). */
     holding: t.string(),
+    /** A practice bot, played by the server (server/src/bots.ts). */
+    bot: t.boolean(),
   },
   'Player',
 );
@@ -96,6 +98,10 @@ export const ArenaState = schema(
     players: t.map(Player),
     crate: t.array(CrateSlot),
     items: t.array(Item),
+    /** A single-player practice room: one human plus bots, closed to friends. */
+    practice: t.boolean(),
+    /** Practice bots' skill: 'easy' | 'normal' | 'hard'. */
+    botLevel: t.string(),
   },
   'ArenaState',
 );

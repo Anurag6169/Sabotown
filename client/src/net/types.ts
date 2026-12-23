@@ -20,6 +20,7 @@ export interface NetPlayer extends MoveState {
   score: number;
   roundPoints: number;
   holding: string;
+  bot: boolean;
 }
 
 export interface NetCrateSlot {
@@ -54,4 +55,6 @@ export interface NetState {
   players: MapLike<NetPlayer>;
   crate: Iterable<NetCrateSlot> | undefined;
   items: Iterable<NetItemState> | undefined;
+  practice: boolean;
+  botLevel: string;
 }

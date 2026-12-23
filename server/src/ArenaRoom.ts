@@ -2,6 +2,9 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { Room, matchMaker, type Client } from '@colyseus/core';
 import {
   LAG_COMP_CAP_MS,
+  MAX_BOTS,
+  isBotLevel,
+  type BotLevel,
   MAX_PLAYERS,
   NAME_MAX_LENGTH,
   PATCH_RATE,
@@ -11,11 +14,13 @@ import {
   type SimWorld,
   type Vec3Like,
 } from '@sabotown/shared';
+import { BotDriver } from './bots';
 import { Match, type ShotRequest } from './match';
 import { ArenaState, MoveInput, type Player } from './schema';
 
 // One online match (docs/features/lobby + netcode design notes). The room code is the room id,
-// so friends join with client.joinById(code). Humans only; the host starts the match.
+// so friends join with client.joinById(code); the host starts the match. A practice room
+// (create option `practice`) holds one human and 1-3 server-played bots.
 
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I or O: they read as 1 and 0
 
@@ -52,6 +57,10 @@ const initRapier = () => (rapierReady ??= RAPIER.init());
 
 const num = (v: unknown): number => (typeof v === 'number' ? v : Number.NaN);
 
+/** 1 to MAX_BOTS bots; all of them when not given. */
+const clampBots = (v: unknown): number =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.max(1, Math.min(MAX_BOTS, Math.round(v))) : MAX_BOTS;
+
 /** Dev-only messages (test hook) are accepted only when the server runs with SABOTOWN_DEV=1. */
 const isDev = () => process.env.SABOTOWN_DEV === '1';
 
@@ -66,8 +75,11 @@ export class ArenaRoom extends Room<{ state: ArenaState; input: MoveInput }> {
   /** Match time of each player's latest consumed input. */
   private readonly lastInputAt = new Map<string, number>();
   match!: Match;
+  bots!: BotDriver;
+  private botCount = 3;
+  private nextBotId = 1;
 
-  async onCreate(): Promise<void> {
+  async onCreate(options?: { practice?: unknown; bots?: unknown; level?: unknown }): Promise<void> {
     this.roomId = await uniqueCode();
     await initRapier();
     this.sim = createSimWorld(RAPIER);
@@ -107,6 +119,27 @@ export class ArenaRoom extends Room<{ state: ArenaState; input: MoveInput }> {
         out.z = seen.value(target, 'z');
         return out;
       },
+    });
+
+    this.bots = new BotDriver(this.match, this.sim);
+    if (options?.practice === true) {
+      this.maxClients = 1;
+      this.state.practice = true;
+      this.state.botLevel = isBotLevel(options.level) ? options.level : 'normal';
+      this.botCount = clampBots(options.bots);
+      void this.setPrivate(true);
+    }
+
+    this.onMessage('bots', (client, msg: { count?: unknown; level?: unknown }) => {
+      const s = this.state;
+      if (!s.practice || client.sessionId !== s.hostId) return;
+      if (s.phase !== 'lobby' && s.phase !== 'matchOver') return client.send('error', { text: 'Change bots between matches' });
+      if (msg?.count !== undefined) this.botCount = clampBots(msg.count);
+      if (isBotLevel(msg?.level)) {
+        s.botLevel = msg.level;
+        this.bots.setLevel(msg.level);
+      }
+      this.fillBots();
     });
 
     this.onMessage('start', (client) => {
@@ -171,12 +204,24 @@ export class ArenaRoom extends Room<{ state: ArenaState; input: MoveInput }> {
           this.lastInputAt.set(id, this.match.time);
         }
       }
+      this.bots.step(ctx.dt);
       this.match.step(ctx.dt);
     }, TICK_RATE);
   }
 
   onJoin(client: Client, options?: { name?: unknown }): void {
     this.match.addPlayer(client.sessionId, cleanName(options?.name));
+    if (this.state.practice) {
+      this.state.hostId = client.sessionId;
+      this.fillBots();
+    }
+  }
+
+  /** Adds or removes bots until there are `botCount` of them. */
+  private fillBots(): void {
+    const ids = this.bots.ids;
+    for (let i = ids.length; i > this.botCount; i--) this.bots.remove(ids[i - 1]!);
+    for (let i = ids.length; i < this.botCount; i++) this.bots.add(`bot-${this.nextBotId++}`, this.state.botLevel as BotLevel);
   }
 
   onLeave(client: Client): void {

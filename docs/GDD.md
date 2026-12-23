@@ -1,6 +1,6 @@
 # Sabotown — Game Design Document
 
-**Version:** 0.13 · **Updated:** 2026-12-24 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log) · [Architecture](ARCHITECTURE.md)
+**Version:** 0.14 · **Updated:** 2026-12-24 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log) · [Architecture](ARCHITECTURE.md)
 
 ## Summary
 A browser 3D party shooter for 2–4 friends. Every round each player grabs an item from a crate, places it in the arena, then everyone fights in the arena they just booby-trapped. Traps stay for the whole match, so the arena gets more ridiculous every round. First to 15 points wins; most points come from kills, and the best ones come from your own trap.
@@ -39,6 +39,7 @@ pick an item → place it → fight through everyone's traps → score → arena
 | Movement | in progress | MVP | Titanfall-style: auto-sprint, slide, slide-hop, double jump, wall-run, wall-jump, mantle | [design](features/movement/design.md) |
 | Arena | idea | MVP | One ~40 × 40 m plain arena with 4 spawn zones, low cover, 4 m wall-run walls, two towers and a fall-off edge | — |
 | Lobby | in progress | MVP | Create a room, share a 4-letter code, friends join, host starts | [design](features/lobby/design.md) |
+| Practice bots | in progress | MVP | Single-player practice: you against 1–3 server-played bots at Easy, Normal or Hard, in a full match | [design](features/bots/design.md) |
 | Netcode | in progress | MVP | Server runs everything incl. movement; clients send inputs, predict their own moves, draw others 80 ms back | [design](features/netcode/design.md) |
 | HUD | idea | MVP | Health, ammo, phase timer, scoreboard, kill feed | — |
 | Audio | idea | MVP | Silly SFX for shots, hits, explosions and deaths | — |
@@ -64,7 +65,7 @@ pick an item → place it → fight through everyone's traps → score → arena
 | D-004 | 2026-12-17 | Traps detect hits with plain geometry on capsule positions (`shared/src/trapLogic.ts`), not Rapier sensors | Rapier sensor colliders with intersection events | Rapier doesn't report kinematic-vs-fixed sensor contacts by default; pure functions are unit-testable and can run on the server in M2 | [traps](features/traps/implementation.md) |
 | D-005 | 2026-12-17 | In M1, three dummies stand in for friends: they pick, place and score like players but only wander in fights (superseded by D-007) | player-only rounds; bots that shoot | the crate, first-come picks, trap-kill scoring and the scoreboard need other owners to mean anything | [round flow](features/round-flow/implementation.md) |
 | D-006 | 2026-12-17 | The server moves every player (Rapier on the server); clients predict their own movement and reconcile, using Colyseus 0.18's input queue, `Predict` reconciler and rewind | clients move themselves and report positions; server moves only on suspicion | user's choice; knockback and traps are the game, so the server must own positions; Colyseus 0.18 ships prediction and rewind | [netcode](features/netcode/design.md) |
-| D-007 | 2026-12-17 | Online rooms are humans only; the M1 dummies are removed | keep dummies to fill empty slots | user's choice; 2 players are enough to test, and bots would need their own AI work | [lobby](features/lobby/design.md) |
+| D-007 | 2026-12-17 | Online rooms are humans only; the M1 dummies are removed (practice rooms excepted by D-016) | keep dummies to fill empty slots | user's choice; 2 players are enough to test, and bots would need their own AI work | [lobby](features/lobby/design.md) |
 | D-008 | 2026-12-17 | Movement is one shared step on `rapier3d-compat` 0.21 that moves a single "mover" capsule per call; players don't collide with each other | a full shared Rapier world with every player body; player-player blocking | each player's step is then a pure function of (state, input), which replay needs; walking through friends costs little in a chaos game | [netcode](features/netcode/implementation.md) |
 | D-009 | 2026-12-17 | Titanfall 2-style movement (slides, wall-runs, double jump) with gravity 20, in the shared server-authoritative step | keep walk-and-jump; client-side movement for responsiveness | user's request; movement skill makes fights fun before new weapons; keeping it in the shared step keeps prediction and server authority (D-006) | [movement](features/movement/design.md) |
 | D-010 | 2026-12-17 | Art style "toybox": characters and hats built from primitives in code, saturated flat colours, one player-colour piece each | Kenney/Quaternius model packs; custom Blender models | no asset pipeline needed yet, every look is easy to tweak, and it stays original; can be swapped for models once the user picks a style | [characters](features/characters/design.md) |
@@ -73,6 +74,7 @@ pick an item → place it → fight through everyone's traps → score → arena
 | D-013 | 2026-12-17 | Projectiles are simulated on the server and announced by launch and impact messages; clients fly their own copy with the shared step | sync every projectile in the room state | eggs fly a predictable arc, so two messages per egg replace 30 patches a second; same step on both sides keeps the drawn egg on the server's path | [weapons](features/weapons/implementation.md) |
 | D-014 | 2026-12-17 | Painterly open-air look (the feel of Breath of the Wild, all content original) replaces D-011's hard cel shading: soft toon gradient plus rim light, no ink outlines, gradient sky, blue distance haze, instanced wind grass, landscape beyond the arena, bloom and warm grade on High | keep cel shading; realistic PBR | user's choice; soft light and haze make the arena feel like a place, and danger colours still pop against greens and stone | [art](features/art/design.md), [characters](features/characters/design.md) |
 | D-015 | 2026-12-18 | Eight characters get a signature weapon that only they can use; choosing the character equips it, and the shared guns stay open to all | anyone can pick any weapon; signatures replace the shared guns | user listed each weapon with its character ("related to the characters"); exclusivity makes the character choice matter | [weapons](features/weapons/design.md) |
+| D-016 | 2026-12-24 | A single-player practice mode with bots played by the server, in a private room of their own; friends' rooms stay humans only | bots filling empty slots in friends' rooms; client-side bots in an offline match | user's request; server bots reuse every rule, hit check and trap unchanged, and a separate room keeps friends' matches human | [bots](features/bots/design.md) |
 
 ## Open questions
 - **Assumptions to confirm:** third-person fight camera; overhead placing camera; traps hurt their owner; every number marked `[ASSUMPTION]` in the feature notes.
@@ -83,6 +85,7 @@ pick an item → place it → fight through everyone's traps → score → arena
   - *Bundle size:* Rapier 0.21's compat build inlines its WASM; the client bundle is 5.9 MB (2.1 MB gzipped).
 
 ## Change log
+**0.14 (2026-12-24):** [practice bots](features/bots/design.md): single-player practice against 1–3 bots with three difficulty levels; D-016 logged.
 **0.13 (2026-12-24):** [wacky weapons](features/weapons/design.md): right-mouse scope with a throw arc, camera kick, per-weapon hold, fire and reload animations; [characters](features/characters/design.md): all 18 rebuilt as detailed sculpted figures, wardrobe redone.
 **0.12 (2026-12-18):** [wacky weapons](features/weapons/design.md): signature weapons for Dumpling, Pidge, Purrcival, Noodle, Mitts, Dr. Coo, Hoss and Stripes, with pellets and screen effects; D-015 logged.
 **0.11 (2026-12-18):** [characters](features/characters/design.md): seven more (Pidge, Dr. Coo, Hoss, Gerald, Purrcival, Lumpy, Stripes); Meowl gets a true cat's face.
