@@ -1,6 +1,6 @@
 # Wacky weapons
 
-**Status:** in progress · **Updated:** 2026-12-18 · [GDD](../../GDD.md) · [Implementation](implementation.md) · [Testing](testing.md)
+**Status:** in progress · **Updated:** 2026-12-24 · [GDD](../../GDD.md) · [Implementation](implementation.md) · [Testing](testing.md)
 
 Silly guns that each change how a fight plays: the Blaster, the Clucker (chicken gun) and the Zap-O-Matic (ray gun) for everyone, plus one signature weapon per character for eight of the animals. Every gun is a joke you can still win with. Serves *Chaos over fairness*. User request: "wacky guns … chicken gun which shoots eggs, ray guns, normal guns, futuristic guns, really weird guns". The base rules for health, hits and kills are in [combat](../combat/design.md).
 
@@ -29,7 +29,9 @@ Silly guns that each change how a fight plays: the Blaster, the Clucker (chicken
    | Hoss | **Selfie Flash** | Fires a phone flash: a fast blob of light that bursts on impact and whites out the victim's screen |
    | Stripes | **Ash Flick** | Lobs a lit cigarette that bursts into a lingering smoke cloud, and a victim's screen fogs over |
 6. **Screen effects:** a direct hit from a weapon with one covers the victim's screen for a moment: yolk (Clucker), paint, snot, flash, dizzy or smoke.
-7. Kills by any gun are weapon kills (+1, [round flow](../round-flow/design.md)); each weapon's feed verb: "blasted", "egged", "zapped", "splashed", "peppered", "skewered", "sneezed on", "eared", "vaccinated", "posted", "smoked".
+7. **Aiming** (user request: "scope ins for weapons being thrown"): hold the right mouse button to scope in. The view zooms and the camera tucks in tighter over the right shoulder; mouse look slows by the same ratio as the zoom. Thrown weapons also show their **throw arc**: soft dots in the weapon's colour flowing from the hand to where the throw will land, a splash-sized ring at the landing spot, and a pulsing marker when it will hit a player directly. Pellet weapons (Bajra, Ear Yeet) draw each pellet's path. The arc is the real flight: same start, aim and step as the server. The crosshair closes in while scoped and turns orange when the arc ends on a player; the Blaster adds a light scope ring. Aiming stops on release, death, unlocking the mouse or the fight ending.
+8. **Feel:** firing kicks the camera (guns tip up, throws punch forward); visual only, shots still go where the crosshair points. Every weapon has its own **hold, fire and reload animation** on the character (blaster twirl, lollipop flick and lick, grain scatter, overhand sword throw, sneeze, ear yank, dart flick, phone flash, cigarette flick). While aiming, guns come up with the off hand on the barrel and throwers cock their arm with the off arm pointing at the target. A thrown item leaves from the tip of what the character holds and joins its real path within a blink.
+9. Kills by any gun are weapon kills (+1, [round flow](../round-flow/design.md)); each weapon's feed verb: "blasted", "egged", "zapped", "splashed", "peppered", "skewered", "sneezed on", "eared", "vaccinated", "posted", "smoked".
 
 ## Numbers
 | Name | Value | Unit | What to watch in playtests |
@@ -51,6 +53,8 @@ Silly guns that each change how a fight plays: the Blaster, the Clucker (chicken
 | Zap-O-Matic range | 20 | m | too short to be useful? |
 | Zap-O-Matic cling cone | 8 | ° from the crosshair | too sticky at close range? |
 | Zap-O-Matic knockback | 1.2 per tick | m/s | enough to shove someone into a trap? |
+| Scope zoom | Blaster 1.8, Zap-O-Matic 1.35, throws 1.06–1.3 | × | — |
+| Scope ease in/out | 0.15 | s | snappy enough? |
 
 Signature weapons [ASSUMPTION] (all starting guesses; player HP is 100):
 

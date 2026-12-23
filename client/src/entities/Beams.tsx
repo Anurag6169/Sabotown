@@ -7,6 +7,7 @@ import { isHighQuality } from '../systems/graphics';
 import { now } from '../systems/time';
 import { markZapped } from '../systems/zap';
 import { renderedPosition } from './player/Avatars';
+import { heldTip, noteAim } from './player/heldTips';
 
 // Ray gun beams (docs/features/weapons/design.md, Zap-O-Matic). One wobbly glowing noodle per
 // shooter: it leaves the gun along the crosshair and bends (a quadratic curve) to where the last
@@ -80,6 +81,7 @@ export function onBeamTick(
   b.to.set(m.to[0] ?? 0, m.to[1] ?? 0, m.to[2] ?? 0);
   b.until = now() + REMOTE_HOLD_S;
   b.local = false;
+  noteAim(m.by, b.aim.x, b.aim.y, b.aim.z);
 }
 
 export function clearBeams(): void {
@@ -222,6 +224,7 @@ const _p0 = new THREE.Vector3();
 const _p1 = new THREE.Vector3();
 const _body = new THREE.Vector3();
 const _muzzle = { x: 0, y: 0, z: 0 };
+const _tipXYZ = { x: 0, y: 0, z: 0 };
 
 function hide(s: Slot) {
   s.glow.visible = false;
@@ -256,7 +259,9 @@ export function Beams() {
         muzzleOf(_body, net.predict.value(p, 'yaw'), _muzzle);
         b.from.set(_muzzle.x, _muzzle.y, _muzzle.z);
       }
-      _p0.copy(b.from).addScaledVector(b.aim, GUN_TIP);
+      // The beam leaves the ray gun's emitter as drawn in the shooter's hand.
+      if (heldTip(by, _tipXYZ)) _p0.set(_tipXYZ.x, _tipXYZ.y, _tipXYZ.z);
+      else _p0.copy(b.from).addScaledVector(b.aim, GUN_TIP);
       const length = Math.max(0.05, _p0.distanceTo(b.to));
       _p1.copy(_p0).addScaledVector(b.aim, length * 0.5);
       const alpha = t <= b.until ? 1 : 1 - (t - b.until) / FADE_S;

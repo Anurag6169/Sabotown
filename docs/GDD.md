@@ -1,6 +1,6 @@
 # Sabotown — Game Design Document
 
-**Version:** 0.12 · **Updated:** 2026-12-18 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log) · [Architecture](ARCHITECTURE.md)
+**Version:** 0.13 · **Updated:** 2026-12-24 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log) · [Architecture](ARCHITECTURE.md)
 
 ## Summary
 A browser 3D party shooter for 2–4 friends. Every round each player grabs an item from a crate, places it in the arena, then everyone fights in the arena they just booby-trapped. Traps stay for the whole match, so the arena gets more ridiculous every round. First to 15 points wins; most points come from kills, and the best ones come from your own trap.
@@ -83,6 +83,7 @@ pick an item → place it → fight through everyone's traps → score → arena
   - *Bundle size:* Rapier 0.21's compat build inlines its WASM; the client bundle is 5.9 MB (2.1 MB gzipped).
 
 ## Change log
+**0.13 (2026-12-24):** [wacky weapons](features/weapons/design.md): right-mouse scope with a throw arc, camera kick, per-weapon hold, fire and reload animations; [characters](features/characters/design.md): all 18 rebuilt as detailed sculpted figures, wardrobe redone.
 **0.12 (2026-12-18):** [wacky weapons](features/weapons/design.md): signature weapons for Dumpling, Pidge, Purrcival, Noodle, Mitts, Dr. Coo, Hoss and Stripes, with pellets and screen effects; D-015 logged.
 **0.11 (2026-12-18):** [characters](features/characters/design.md): seven more (Pidge, Dr. Coo, Hoss, Gerald, Purrcival, Lumpy, Stripes); Meowl gets a true cat's face.
 **0.10 (2026-12-18):** [characters](features/characters/design.md): five animal characters (Pugsy, Noodle, Mitts, Dumpling, Meowl), face and outfit slots, more hats, fur shading and more detail on every character.

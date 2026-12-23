@@ -14,6 +14,12 @@ export const input = {
   reloadQueued: false,
   /** Digit key pressed (1-9) since last read, or 0: picks a gun while allowed. */
   weaponKeyQueued: 0,
+  /** Scoped in (aiming): right mouse button held while the pointer is locked in a fight, alive (set by FightControls). */
+  aiming: false,
+  /** Right mouse button held since a press with the pointer locked; FightControls turns it into `aiming`. */
+  aimHeld: false,
+  /** Mouse look speed multiplier: 1 / zoom while scoped (set by FightControls). */
+  lookScale: 1,
   locked: false,
   isDown: (code: string): boolean => keys.has(code),
 };
@@ -40,6 +46,7 @@ export function attachInput(
     keys.clear();
     input.fireHeld = false;
     input.fireTapped = false;
+    input.aimHeld = false;
   };
   const onClick = () => {
     if (canLock() && document.pointerLockElement !== canvas) {
@@ -54,20 +61,26 @@ export function attachInput(
       input.fireHeld = true;
       input.fireTapped = true;
     }
+    if (isLocked() && e.button === 2 && canLock()) input.aimHeld = true;
   };
   const onMouseUp = (e: MouseEvent) => {
     if (e.button === 0) input.fireHeld = false;
+    if (e.button === 2) input.aimHeld = false;
   };
+  // Right click aims: never open the browser's menu over the game.
+  const onContextMenu = (e: MouseEvent) => e.preventDefault();
   const onMouseMove = (e: MouseEvent) => {
     if (!isLocked()) return;
-    input.yaw -= e.movementX * MOUSE_SENSITIVITY;
-    input.pitch = clamp(input.pitch - e.movementY * MOUSE_SENSITIVITY, PITCH_MIN, PITCH_MAX);
+    const k = MOUSE_SENSITIVITY * input.lookScale;
+    input.yaw -= e.movementX * k;
+    input.pitch = clamp(input.pitch - e.movementY * k, PITCH_MIN, PITCH_MAX);
   };
   const onPointerLockChange = () => {
     input.locked = document.pointerLockElement === canvas;
     if (!input.locked) {
       input.fireHeld = false;
       input.fireTapped = false;
+      input.aimHeld = false;
     }
     onLockChange(input.locked);
   };
@@ -76,6 +89,7 @@ export function attachInput(
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', onBlur);
   canvas.addEventListener('click', onClick);
+  canvas.addEventListener('contextmenu', onContextMenu);
   window.addEventListener('mousedown', onMouseDown);
   window.addEventListener('mouseup', onMouseUp);
   window.addEventListener('mousemove', onMouseMove);
@@ -86,6 +100,7 @@ export function attachInput(
     window.removeEventListener('keyup', onKeyUp);
     window.removeEventListener('blur', onBlur);
     canvas.removeEventListener('click', onClick);
+    canvas.removeEventListener('contextmenu', onContextMenu);
     window.removeEventListener('mousedown', onMouseDown);
     window.removeEventListener('mouseup', onMouseUp);
     window.removeEventListener('mousemove', onMouseMove);

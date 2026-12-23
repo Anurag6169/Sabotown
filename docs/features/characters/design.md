@@ -1,11 +1,11 @@
 # Characters
 
-**Status:** in progress · **Updated:** 2026-12-18 · [GDD](../../GDD.md) · [Implementation](implementation.md) · [Testing](testing.md)
+**Status:** in progress · **Updated:** 2026-12-24 · [GDD](../../GDD.md) · [Implementation](implementation.md) · [Testing](testing.md)
 
 Silly playable characters and hats, picked in the lobby. They are pure looks: every character has the same body to the game, so the pick is about showing off and laughing at each other. Serves *Readable mess* (each friend is recognisable at a glance) and the party tone. User requests: "funny character customization"; then "more character designs and customizations … 5 more … graphics more in depth and detailed", with five funny animal photos as reference (a pug in underpants, a long-nosed borzoi, a kitten throwing its ears, a round pink-bellied puppy, a cat-owl). The five animals are original toy figures inspired by those photos. A second set of photos (2026-12-18: a pigeon in a tracksuit, a pigeon doctor, a horse in a nappy taking a selfie, a kitten knight, a grey waiting blob, a tiger sitting like a man, a horse with a human face) inspired seven more, and the request to give Meowl a true cat's face. The grey blob is our own design rather than a copy of the sculpture in the photo.
 
 ## Art style: painted toybox
-- Chunky toy figures built from simple shapes (balls, boxes, cylinders, cones), no model files.
+- Chunky toy figures, still made in code with no model files. Since 2026-12-24 (user: "the character designs are very amateurish, make them more in depth and detailed") each body, head and paw is one smooth sculpted shape with blended features (lids, jowls, toes, creases), painted textures (fur masks, stripes, feather scallops, peel speckles, fabric knit and stitching) and baked shading in the creases, instead of a stack of primitives.
 - **Soft painterly shading** ([D-014](../../GDD.md#decisions), replacing D-011's cel bands and ink outlines): a soft light-to-shadow ramp and a pale sky-coloured rim light on every surface, so figures sit in the [open-air world](../art/design.md) and still read against it.
 - Saturated flat colours; big glossy cartoon eyes (iris, pupil and two glints); nothing realistic.
 - **Detail:** every figure has small touches that reward a close look (Bolt's rivets and wind-up key, Clucky's costume zip, Nana's ripeness speckles, Sir Dent's bucket handle, Zib's holiday camera, Spike's ribs). Furry and feathery characters get **fur shading**: a fine painted mottle and a soft light fringe on the silhouette.
@@ -42,8 +42,8 @@ Silly playable characters and hats, picked in the lobby. They are pure looks: ev
 3. Players pick in the lobby's dressing room: a preview of themselves on a little lit stage, rocking side to side; arrows beside it step through the characters; tabs for Character, Hat, Face and Outfit; a *Surprise me* button picks a random look. Everyone sees everyone's pick. The whole look is remembered for next time.
 4. New players start as a different character per join slot, with no hat.
 5. Characters can be changed in any phase; it never changes the hitbox. Eight characters come with a **signature weapon** only they can use, equipped when they're chosen ([weapons](../weapons/design.md) rule 5).
-6. **Animation** is procedural from movement: run cycle and bob from speed, lean into a sprint, tuck legs and flail arms in the air, lean back on slides, tilt off the wall on wall-runs, squash on landing, white flash when hit. The gun arm always points where the gun points.
-7. **Posed arms:** Hoss, Purrcival and Lumpy hold their left arm (Lumpy both arms) in a fixed pose, so the phone, the sword and the clasped hands stay where the photos have them. Lumpy's gun floats by its side.
+6. **Animation** is procedural from movement: run cycle and bob from speed, lean into a sprint, tuck legs and flail arms in the air, lean back on slides, tilt off the wall on wall-runs, squash on landing, white flash when hit. The gun arm reaches from the shoulder to the aim with the weapon in the character's own fist, swinging out so it never clips the body or head; firing, reloading and aiming have per-weapon motions ([weapons](../weapons/design.md) rules 7–8).
+7. **Posed arms:** Hoss and Purrcival hold their left arm in a fixed pose, so the phone and the sword stay where the photos have them; Lumpy's left hand rests on its belly and its right arm holds the gun.
 8. **Quirks:** tails wag (faster at a run), Dumpling's belly breathes, Mitts's ears hop off and flip when it's hit. In the lobby preview the ears pop every few seconds to show off.
 
 ## Numbers
@@ -56,6 +56,7 @@ Silly playable characters and hats, picked in the lobby. They are pure looks: ev
 | Ear pop: flight time | 0.65 | s | long enough to notice, short enough to not look broken |
 | Ear pop: height | 0.55 | m | — |
 | Fur mottle / scale / fringe | 0.16 / 70 / 0.4 | — / per m / — | fur reads as fur, not noise, at fight distance |
+| Triangle budget | 40k per bare character | triangles | frame rate with 4 players on Low |
 | Hitbox | same capsule for all, 1.8 × 0.35 m | m | does a big-looking character feel unfair to shoot? |
 
 ## Edge cases

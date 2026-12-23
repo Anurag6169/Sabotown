@@ -15,6 +15,7 @@ import { Traps } from './entities/traps/Traps';
 import { Tracers } from './entities/Tracers';
 import { Projectiles } from './entities/Projectiles';
 import { Beams } from './entities/Beams';
+import { AimArc } from './entities/AimArc';
 import { Hud } from './ui/Hud';
 import { NetDriver } from './net/NetDriver';
 import { initSim } from './net/connection';
@@ -64,6 +65,7 @@ export function App() {
           <Tracers />
           <Projectiles />
           <Beams />
+          <AimArc />
         </Suspense>
         <Post />
         {dev && stats && <StatsGl className="stats-gl" />}

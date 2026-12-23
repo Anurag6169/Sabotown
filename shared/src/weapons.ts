@@ -218,7 +218,7 @@ export const SWORD: ProjectileWeapon = {
   verb: 'skewered',
   character: 'purrcival',
   // Leaves from the sword Purrcival holds upright in front of its chest (left paw).
-  muzzle: [-0.12, 0.45, 0.4],
+  muzzle: [-0.26, 0.35, 0.36],
   kind: 'projectile',
   fireRate: 1,
   magazine: 1,
@@ -257,7 +257,7 @@ export const SNOT: ProjectileWeapon = {
   aimRange: 40,
   screen: 'snot',
   // The tip of Noodle's nose.
-  muzzle: [0, 0.46, 0.72],
+  muzzle: [0, 0.48, 0.72],
 };
 
 export const EARS: ProjectileWeapon = {

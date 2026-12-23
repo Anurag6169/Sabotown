@@ -14,6 +14,7 @@ import {
 import { initialMatch, useGame } from '../stores/game';
 import { spawnRemoteTracer } from '../entities/Tracers';
 import { clearProjectiles, onLaunchMessage, onSplatMessage } from '../entities/Projectiles';
+import { clearFired, markFired } from '../systems/fireEvents';
 import { clearBeams, onBeamTick } from '../entities/Beams';
 import { clearZaps } from '../systems/zap';
 import { mirrorState, resetMirror } from './mirror';
@@ -116,9 +117,13 @@ function attach(room: Room): void {
   });
   room.onMessage('feed', (m: { text: string }) => useGame.getState().pushFeed(m.text));
   room.onMessage('error', (m: { text: string }) => useGame.getState().pushFeed(m.text));
-  room.onMessage('egg', (m: Parameters<typeof onLaunchMessage>[0]) => onLaunchMessage(m, room.sessionId));
+  room.onMessage('egg', (m: Parameters<typeof onLaunchMessage>[0]) => {
+    if (m.by !== room.sessionId) markFired(m.by, m.w); // our own throws are marked as we fire
+    onLaunchMessage(m, room.sessionId);
+  });
   room.onMessage('splat', (m: Parameters<typeof onSplatMessage>[0]) => onSplatMessage(m, room.sessionId));
   room.onMessage('shot', (m: ShotMessage) => {
+    if (m.by !== room.sessionId) markFired(m.by, m.w);
     // Beam ticks keep a ray gun's beam alive and zap whoever it touches; other shots are tracers.
     if (weaponOf(m.w).kind === 'beam') onBeamTick(m, room.sessionId);
     else if (m.by !== room.sessionId) spawnRemoteTracer(m.from, m.to);
@@ -136,6 +141,7 @@ function detach(): void {
   net.cleanups = [];
   net.predict?.dispose();
   clearProjectiles();
+  clearFired();
   clearBeams();
   clearZaps();
   net.room = null;

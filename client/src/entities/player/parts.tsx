@@ -25,7 +25,15 @@ export interface Rig {
   breathe: RefObject<THREE.Group | null>;
   /** A signature weapon drawn as part of the body (Purrcival's sword): hidden once thrown. */
   held: RefObject<THREE.Group | null>;
+  /**
+   * An empty group at the centre of the right hand's grip (the closed fist or paw), somewhere
+   * inside `armR`, with no rotation of its own: Avatars puts the held weapon here.
+   */
+  handR: RefObject<THREE.Group | null>;
 }
+
+/** The rig of the character being drawn, for parts that attach joints themselves (Arm). */
+export const RigContext = createContext<Rig | null>(null);
 
 export function useRig(): Rig {
   return {
@@ -39,6 +47,7 @@ export function useRig(): Rig {
     pop: useRef<THREE.Group>(null),
     breathe: useRef<THREE.Group>(null),
     held: useRef<THREE.Group>(null),
+    handR: useRef<THREE.Group>(null),
   };
 }
 
@@ -215,10 +224,19 @@ export function Leg({ x, legRef, c, foot, len = 0.42, w = 0.07, paw = false }: {
 
 /** An arm hanging from its shoulder; Avatars swings it (left) or points it forward (right). */
 export function Arm({ x, y, armRef, c, hand, len = 0.42, w = 0.06 }: { x: number; y: number; armRef: Rig['armL']; c: string; hand: string; len?: number; w?: number }) {
+  // The right arm's hand is where held weapons go (Rig.handR).
+  const rig = useContext(RigContext);
   return (
     <group ref={armRef} position={[x, y, 0]}>
       <Cyl rt={w} rb={w} h={len} c={c} p={[0, -len / 2, 0]} />
-      <Ball r={w * 1.4} c={hand} p={[0, -len, 0]} />
+      {rig && armRef === rig.armR ? (
+        // The hand ball lives in the hand group so a stretched arm keeps a round hand.
+        <group ref={rig.handR} position={[0, -len, 0]}>
+          <Ball r={w * 1.4} c={hand} />
+        </group>
+      ) : (
+        <Ball r={w * 1.4} c={hand} p={[0, -len, 0]} />
+      )}
     </group>
   );
 }

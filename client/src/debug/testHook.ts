@@ -5,6 +5,9 @@ import { input } from '../systems/input';
 import { net, send } from '../net/connection';
 import { renderedPosition } from '../entities/player/Avatars';
 import { isZapped } from '../systems/zap';
+import { aimView } from '../systems/aim';
+import { lastArc } from '../entities/AimArc';
+import { previewPose } from '../ui/CharacterPreview';
 import { useGame, type ConnStatus, type CrateSlot, type MatchPhase, type NetItem, type RosterEntry } from '../stores/game';
 
 // Everything is drawn in one WebGL canvas, so tests read game state from here (playtest skill).
@@ -12,6 +15,7 @@ import { useGame, type ConnStatus, type CrateSlot, type MatchPhase, type NetItem
 // the server accepts them only when it runs with SABOTOWN_DEV=1. Dev builds only.
 
 const _seen = new THREE.Vector3();
+const splatLog = { on: false, list: [] as { w: string; by: string; p: number[]; hit: string }[] };
 
 /** Per-frame values written by systems. Mutated in place, never React state. */
 export const debugView = {
@@ -86,6 +90,24 @@ export interface SabotownTestHook {
   aimAt: (x: number, y: number, z: number) => void;
   /** Page coordinates (CSS px) of a world point, for driving the mouse in tests. */
   worldToScreen: (x: number, y: number, z: number) => { x: number; y: number } | null;
+  /** Holds the lobby's character preview still at an angle (radians, 0 = facing the camera); null rocks it again. */
+  previewAngle: (radians: number | null) => void;
+  /** What the lobby preview's character is made of: meshes (each one a draw call) and triangles. */
+  previewStats: () => { meshes: number; triangles: number } | null;
+  /** Holds (true) or lets go of (false) the right mouse button: scope in, as in a fight with the mouse locked. */
+  aim: (on: boolean) => void;
+  /** The scope now: whether aiming, the eased blend, the camera's FOV, mouse look scale, and the throw arc's predicted end. */
+  aimInfo: () => {
+    aiming: boolean;
+    blend: number;
+    fov: number;
+    lookScale: number;
+    arc: { x: number; y: number; z: number; nx: number; ny: number; nz: number; struck: boolean; playerId: string | null; time: number; points: number } | null;
+  };
+  /** Like aimAt, for the camera as it is now (scoped in or not). */
+  aimAtScoped: (x: number, y: number, z: number) => void;
+  /** Projectile impacts the server reported since the first call (recording starts then). */
+  splats: () => { w: string; by: string; p: number[]; hit: string }[];
 }
 
 declare global {
@@ -164,6 +186,61 @@ export function installTestHook(): void {
         input.yaw = Math.atan2(-dx, -dz);
         input.pitch = Math.atan2(dy, Math.hypot(dx, dz));
       }
+    },
+    previewAngle: (radians) => {
+      previewPose.angle = radians;
+    },
+    previewStats: () => {
+      const root = previewPose.root;
+      if (!root) return null;
+      let meshes = 0;
+      let triangles = 0;
+      root.traverseVisible((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        meshes++;
+        const g = m.geometry;
+        triangles += (g.index ? g.index.count : (g.attributes.position?.count ?? 0)) / 3;
+      });
+      return { meshes, triangles: Math.round(triangles) };
+    },
+    aim: (on) => {
+      input.aimHeld = on;
+    },
+    aimInfo: () => ({
+      aiming: input.aiming,
+      blend: aimView.blend,
+      fov: aimView.fov,
+      lookScale: input.lookScale,
+      arc: lastArc.visible
+        ? { x: lastArc.x, y: lastArc.y, z: lastArc.z, nx: lastArc.nx, ny: lastArc.ny, nz: lastArc.nz, struck: lastArc.struck, playerId: lastArc.playerId, time: lastArc.time, points: lastArc.count }
+        : null,
+    }),
+    aimAtScoped: (x, y, z) => {
+      const q = new THREE.Quaternion();
+      const e = new THREE.Euler(0, 0, 0, 'YXZ');
+      const cam = new THREE.Vector3();
+      const p = debugView.player;
+      const o = aimView.offset;
+      for (let i = 0; i < 8; i++) {
+        q.setFromEuler(e.set(input.pitch, input.yaw, 0));
+        cam.set(o[0], o[1], o[2]).applyQuaternion(q);
+        cam.add(new THREE.Vector3(p.x, p.y + EYE_HEIGHT, p.z));
+        const dx = x - cam.x;
+        const dy = y - cam.y;
+        const dz = z - cam.z;
+        input.yaw = Math.atan2(-dx, -dz);
+        input.pitch = Math.atan2(dy, Math.hypot(dx, dz));
+      }
+    },
+    splats: () => {
+      if (!splatLog.on && net.room) {
+        splatLog.on = true;
+        net.room.onMessage('splat', (m: { w: string; by: string; p: number[]; hit: string }) => {
+          splatLog.list.push({ w: m.w, by: m.by, p: m.p, hit: m.hit });
+        });
+      }
+      return splatLog.list;
     },
     worldToScreen: (x, y, z) => {
       const { camera, renderer } = debugView;

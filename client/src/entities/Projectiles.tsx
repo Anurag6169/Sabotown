@@ -6,6 +6,7 @@ import { net } from '../net/connection';
 import { useGame, type ScreenFx } from '../stores/game';
 import { now } from '../systems/time';
 import { Toon } from '../scene/toon';
+import { heldTip, noteAim } from './player/heldTips';
 
 // Everything thrown or lobbed, drawn on the client (docs/features/weapons/design.md): eggs,
 // rainbow water bombs, bajra grains, swords, snot, ears, syringes, camera flashes and
@@ -70,7 +71,17 @@ interface Slot {
   mesh: THREE.Group | null;
   /** Tinted parts (the water bomb's colour). */
   tint: THREE.MeshToonMaterial | null;
+  /**
+   * Drawn offset from the simulated path at launch: the projectile starts at the thrower's held
+   * item (player/heldTips) and blends onto its real path over LAUNCH_BLEND_S. Visual only.
+   */
+  off: THREE.Vector3;
+  /** 0: offset not taken yet; 1: blending; 2: done (or no tip). */
+  blend: number;
 }
+
+/** How long a projectile takes to slide from the hand onto its simulated path, s. */
+const LAUNCH_BLEND_S = 0.11;
 
 interface FxSlot {
   until: number;
@@ -96,6 +107,8 @@ const slots = Object.fromEntries(
       spin: 0,
       mesh: null,
       tint: null,
+      off: new THREE.Vector3(),
+      blend: 0,
     })),
   ]),
 ) as Record<ProjectileId, Slot[]>;
@@ -130,6 +143,8 @@ function launch(id: number, ownerId: string, weaponId: WeaponId, p: readonly num
   e.landed = false;
   e.bornAt = now();
   e.spin = Math.random() * Math.PI * 2;
+  e.blend = 0;
+  if (!mine || id === 0) noteAim(ownerId, v[0] ?? 0, v[1] ?? 0, v[2] ?? -1);
   Object.assign(e.proj, { id, ownerId, weaponId, x: p[0], y: p[1], z: p[2], vx: v[0], vy: v[1], vz: v[2], age: 0 });
   e.tint?.color.set(rainbow(id || localColour++));
   if (e.mesh) {
@@ -280,6 +295,7 @@ export function clearProjectiles(): void {
 }
 
 const NO_TARGETS: never[] = [];
+const _tip = { x: 0, y: 0, z: 0 };
 const _v = new THREE.Vector3();
 
 /** How each kind tumbles in flight. */
@@ -336,6 +352,20 @@ export function Projectiles() {
       // Walls and floors stop the drawn projectile at once; players only when the server says so.
       const hit = stepProjectile(sim, e.proj, weaponOf(e.proj.weaponId) as ProjectileWeapon, dt, NO_TARGETS);
       e.mesh.position.set(e.proj.x, e.proj.y, e.proj.z);
+      if (e.blend === 0) {
+        // First frame: leave from the item in the thrower's hand, as drawn this frame.
+        e.blend = heldTip(e.proj.ownerId, _tip) ? 1 : 2;
+        if (e.blend === 1) e.off.set(_tip.x - e.proj.x, _tip.y - e.proj.y, _tip.z - e.proj.z);
+        if (e.off.lengthSq() > 9) e.blend = 2; // too far to be the same throw
+      }
+      if (e.blend === 1) {
+        const u = (t - e.bornAt) / LAUNCH_BLEND_S;
+        if (u >= 1) e.blend = 2;
+        else {
+          const k = 1 - u * u * (3 - 2 * u);
+          e.mesh.position.addScaledVector(e.off, k);
+        }
+      }
       pose(e, dt);
       if (hit) {
         e.landed = true;

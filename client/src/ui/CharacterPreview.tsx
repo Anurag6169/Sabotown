@@ -21,11 +21,27 @@ interface LookProps {
 /** How often the turntable "hits" the character to show reactions like popping ears, s. */
 const SHOW_OFF_S = 3.5;
 
+/** Tests and screenshots hold the turntable still at an angle (radians, 0 = facing us). */
+export const previewPose = { angle: null as number | null, root: null as THREE.Group | null };
+
 function Turntable(props: LookProps) {
   const root = useRef<THREE.Group>(null);
   const rig = useRig();
   useFrame(({ clock }, delta) => {
     const t = clock.elapsedTime;
+    previewPose.root = root.current;
+    if (previewPose.angle !== null) {
+      // Held still for a screenshot: no rocking, bobbing, waving or popping.
+      if (root.current) {
+        root.current.rotation.y = previewPose.angle;
+        root.current.position.y = 0;
+      }
+      if (rig.armR.current) rig.armR.current.rotation.set(0, 0, 0);
+      if (rig.armL.current) rig.armL.current.rotation.set(0, 0, 0);
+      if (rig.head.current) rig.head.current.rotation.set(0, 0, 0);
+      animateExtras(rig, t, 99, 0);
+      return;
+    }
     if (root.current) {
       // Rock to either side rather than spin: the face stays in view, profile and tail show too.
       root.current.rotation.y = Math.sin(t * 0.45) * 1.1;

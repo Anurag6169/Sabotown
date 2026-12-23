@@ -24,6 +24,7 @@ import { colorOf, nameOf, useGame } from '../stores/game';
 import { now } from '../systems/time';
 import { CharacterPreview } from './CharacterPreview';
 import { SCREEN_FX_S } from '../entities/Projectiles';
+import { useAimHud } from '../systems/aim';
 
 // Plain HTML over the canvas (r3f-conventions: HUD is not inside <Canvas>).
 
@@ -147,7 +148,7 @@ function Connect() {
           {!ready && <p className="small">Loading…</p>}
           {conn === 'connecting' && <p className="small">Connecting…</p>}
           {error && <p className="error">{error}</p>}
-          <p className="small">WASD move · Space jump (twice to double jump) · C slide · run along walls · mouse aim · hold left click shoot · R reload · Esc frees the mouse</p>
+          <p className="small">WASD move · Space jump (twice to double jump) · C slide · run along walls · mouse look · hold left click shoot · hold right click aim · R reload · Esc frees the mouse</p>
           <GraphicsPicker />
         </div>
       </div>
@@ -199,7 +200,7 @@ function Lobby() {
             ))}
           </ul>
           {RULES}
-          <p className="small">WASD move · Space jump / double jump · C or Shift slide · run along walls · R reload</p>
+          <p className="small">WASD move · Space jump / double jump · C or Shift slide · run along walls · left click shoot · right click aim · R reload</p>
           {isHost ? (
             <button className="primary" disabled={!enough} onClick={() => send('start')}>
               {enough ? 'Start match' : `Waiting for ${MIN_PLAYERS_TO_START - roster.length} more…`}
@@ -443,7 +444,7 @@ function FightHud() {
   const myCharacter = useGame((s) => s.roster.find((r) => r.id === s.myId)?.character ?? '');
   return (
     <>
-      {locked && alive && <div className="crosshair" />}
+      {locked && alive && <Scope kind={weaponOf(weapon).kind} />}
       <div className="stats">
         <div>
           <small>HEALTH</small>
@@ -465,9 +466,32 @@ function FightHud() {
           <div>
             <h1>Fight!</h1>
             <p>Click to grab the mouse</p>
+            <p className="small">Right mouse: aim</p>
           </div>
         </div>
       )}
+    </>
+  );
+}
+
+/**
+ * The crosshair, and the scope while the right button is held: the crosshair's ticks close in,
+ * the edges soften into a vignette, and the Blaster gets a light scope ring. The ticks warm up
+ * when a scoped throw's arc ends on a player.
+ */
+function Scope({ kind }: { kind: string }) {
+  const aiming = useAimHud((s) => s.aiming);
+  const onTarget = useAimHud((s) => s.onTarget);
+  return (
+    <>
+      <div className={`scope-vignette${aiming ? ' on' : ''}`} />
+      {kind === 'hitscan' && <div className={`scope-ring${aiming ? ' on' : ''}`} />}
+      <div className={`crosshair kind-${kind}${aiming ? ' scoped' : ''}${onTarget ? ' on-target' : ''}`}>
+        <i />
+        <i />
+        <i />
+        <i />
+      </div>
     </>
   );
 }

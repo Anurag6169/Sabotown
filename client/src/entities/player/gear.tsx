@@ -1,11 +1,18 @@
 import type { ReactNode } from 'react';
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { FaceId, HatId, OutfitId } from '@sabotown/shared';
 import { Toon } from '../../scene/toon';
-import { Ball, Box, Cone, Cyl, FurZone, Glint, Ring, type Rig, type V3 } from './parts';
+import { FurZone, type Rig, type V3 } from './parts';
+import { G, Shine } from './toysParts';
+import { BOX, CONE, CYL, OCTA, SPHERE, SPHERE_LO, SPHERE_MID, blob, bump, extrude, geo, merge, revolve, roundRect, scaleUV, surface, tube, type Piece } from './toysGeo';
+import { clothTex, dotsTex, ermineTex, feltTex, knitTex, partyTex, ringStripeTex } from './toysTex';
 
 // What players wear on top of their character (docs/features/characters/design.md rule 2):
 // a hat, something on the face and an outfit. Every character says where these go with a Fit,
-// so one set of pieces dresses eleven very different bodies.
+// so one set of pieces dresses eighteen very different bodies. The pieces are sculpted like the
+// characters (revolved shapes, bevelled flat parts, painted felt, knit, fur and gold) from the
+// shared kit in toysGeo.ts / toysTex.ts, built once and shared.
 
 /** Where gear sits on a character. Head points are in its head group; body points in its body. */
 export interface Fit {
@@ -24,17 +31,226 @@ export interface Fit {
   waist: [y: number, z: number, r: number];
   /** Outfits the character already has built in; picking one changes nothing. */
   own?: readonly OutfitId[];
+  /** Optional: moves hats forward (-) or back (+) on the head, m. */
+  hatZ?: number;
 }
 
-const DOUBLE = 2;
+const DOUBLE = THREE.DoubleSide;
+const GOLD = '#ffc93b';
 
 // ------------------------------------------------------------------ hats
+
+const partyCone = () => geo('hat:party', () => revolve([[0.125, 0], [0.11, 0.08], [0.06, 0.2], [0.008, 0.3], [0, 0.302]], { segs: 32, n: 12 }));
+const partyTrim = () =>
+  geo('hat:partyTrim', () => {
+    const P: Piece[] = [];
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      P.push({ g: SPHERE_LO(), p: [Math.sin(a) * 0.125, 0.005, Math.cos(a) * 0.125], s: [0.028, 0.02, 0.028], c: i % 2 ? '#ffffff' : '#ffe066' });
+    }
+    const colors = ['#ff5a8a', '#ffe066', '#5ad1ff', '#ffffff', '#7ee081'];
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.4;
+      P.push({ g: SPHERE_LO(), p: [Math.sin(a) * 0.025, 0.31 + (i % 3) * 0.015, Math.cos(a) * 0.025], s: [0.03, 0.04, 0.03], r: [a, 0, a * 0.5], c: colors[i % colors.length]! });
+    }
+    return merge(P);
+  });
+
+const capDome = () => geo('hat:capDome', () => new THREE.SphereGeometry(0.205, 30, 10, 0, Math.PI * 2, 0, Math.PI / 2));
+const capPeak = () =>
+  geo('hat:capPeak', () => {
+    const s = blob([[-0.11, 0], [0, 0.0], [0.11, 0], [0.08, -0.1], [0, -0.13], [-0.08, -0.1]], 24);
+    const g = extrude(s, 0.012, 0.005);
+    g.rotateX(Math.PI / 2);
+    return g;
+  });
+const propHub = () =>
+  geo('hat:propHub', () =>
+    merge([
+      { g: CYL(), p: [0, 0.25, 0], s: [0.012, 0.1, 0.012], c: '#3a3a44' },
+      { g: SPHERE_MID(), p: [0, 0.2, 0], s: [0.03, 0.02, 0.03], c: '#ffe066' },
+    ]),
+  );
+const propBlades = () =>
+  geo('hat:propBlades', () => {
+    const blade = extrude(blob([[0, -0.02], [0.08, -0.035], [0.2, -0.03], [0.22, 0], [0.2, 0.03], [0.08, 0.035], [0, 0.02]], 24), 0.012, 0.004);
+    blade.rotateX(Math.PI / 2);
+    return merge([
+      { g: blade, r: [0, 0, 0.25], c: '#ff4d4d' },
+      { g: blade, r: [0, Math.PI, 0.25], c: '#4da3ff' },
+      { g: SPHERE_MID(), s: 0.03, c: '#ffe066' },
+    ]);
+  });
+
+const topBrim = () =>
+  geo('hat:topBrim', () =>
+    revolve(
+      [
+        [0.14, 0.008],
+        [0.2, 0.0],
+        [0.245, 0.006],
+        [0.262, 0.02],
+        [0.25, 0.03],
+        [0.2, 0.022],
+        [0.14, 0.03],
+      ],
+      { segs: 40, n: 14, lift: (u, r) => Math.max(0, r - 0.17) * 0.6 * Math.sin(u * Math.PI * 2) ** 2 },
+    ),
+  );
+const topCrown = () =>
+  geo('hat:topCrown', () =>
+    revolve(
+      [
+        [0.148, 0.0],
+        [0.15, 0.12],
+        [0.143, 0.22],
+        [0.152, 0.33],
+        [0.148, 0.345],
+        [0.1, 0.35],
+        [0, 0.352],
+      ],
+      { segs: 36, n: 16, mod: (u, y, r) => r - 0.012 * bump(u, 0.5, 0.08) * bump(y, 0.28, 0.1) },
+    ),
+  );
+const topBand = () => geo('hat:topBand', () => revolve([[0.154, 0.02], [0.156, 0.05], [0.153, 0.085]], { segs: 36, n: 4 }));
+const topBits = () =>
+  geo('hat:topBits', () =>
+    merge([
+      { g: new RoundedBoxGeometry(0.065, 0.09, 0.006, 1, 0.006), p: [0.09, 0.09, -0.135], r: [0, 0.55, 0.25], c: '#ffffff' },
+      { g: SPHERE_LO(), p: [0.088, 0.1, -0.142], s: [0.012, 0.014, 0.004], r: [0, 0.55, 0], c: '#e0303f' },
+      { g: new RoundedBoxGeometry(0.035, 0.04, 0.012, 1, 0.004), p: [-0.135, 0.055, -0.08], r: [0, -1, 0], c: '#d8b45a' },
+    ]),
+  );
+
+const trafficCone = () => geo('hat:cone', () => revolve([[0.16, 0.03], [0.14, 0.12], [0.1, 0.26], [0.06, 0.4], [0.04, 0.44], [0, 0.445]], { segs: 28, n: 12 }));
+const coneBands = () =>
+  geo('hat:coneBands', () =>
+    merge([
+      { g: revolve([[0.123, 0.18], [0.106, 0.24]], { segs: 28, n: 2 }), c: '#ffffff' },
+      { g: revolve([[0.086, 0.31], [0.072, 0.36]], { segs: 28, n: 2 }), c: '#ffffff' },
+      { g: new RoundedBoxGeometry(0.36, 0.045, 0.36, 2, 0.015), p: [0, 0.015, 0], c: '#ff7a1a' },
+      { g: SPHERE_LO(), p: [0.09, 0.1, -0.1], s: [0.03, 0.015, 0.01], r: [0, 0.7, 0.3], c: '#9a5a2a' },
+    ]),
+  );
+
+/** The crown's band: six rounded points, wrapped all the way round. */
+const crownBand = () =>
+  geo('hat:crown', () => {
+    const R = 0.17;
+    const W = Math.PI * 2 * R;
+    const s = new THREE.Shape();
+    s.moveTo(-W / 2, 0);
+    s.lineTo(W / 2, 0);
+    s.lineTo(W / 2, 0.08);
+    for (let i = 6; i > 0; i--) {
+      const x1 = -W / 2 + (i / 6) * W;
+      const xm = x1 - W / 12;
+      s.lineTo(x1, 0.08);
+      s.quadraticCurveTo(xm + W / 24, 0.12, xm, 0.17);
+      s.quadraticCurveTo(xm - W / 24, 0.12, x1 - W / 6, 0.08);
+    }
+    s.lineTo(-W / 2, 0);
+    return extrude(s, 0.012, 0.004, { cyl: R, curve: 4 });
+  });
+const crownJewels = () =>
+  geo('hat:jewels', () => {
+    const P: Piece[] = [];
+    const gem = new THREE.IcosahedronGeometry(1, 0);
+    for (let i = 0; i < 6; i++) {
+      const a = Math.PI + (i / 6) * Math.PI * 2 + Math.PI / 6;
+      P.push({ g: SPHERE_LO(), p: [Math.sin(a) * 0.17, 0.235, Math.cos(a) * 0.17 + 0.17], s: 0.02, c: '#fff1b0' });
+    }
+    const gems: [number, string][] = [[0, '#ff2f55'], [-0.75, '#2f7bff'], [0.75, '#22c46a'], [Math.PI, '#b04ad6']];
+    for (const [a, c] of gems) P.push({ g: gem, p: [Math.sin(a) * 0.183, 0.1, -Math.cos(a) * 0.183 + 0.17], s: a === 0 ? 0.03 : 0.022, c });
+    return merge(P);
+  });
+const crownFur = () => geo('hat:crownFur', () => new THREE.TorusGeometry(0.175, 0.035, 10, 36));
+const crownCap = () => geo('hat:crownCap', () => new THREE.SphereGeometry(0.158, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2));
+
+const earBand = () => geo('hat:earBand', () => new THREE.TorusGeometry(0.21, 0.016, 6, 24, Math.PI));
+const ears = () =>
+  geo('hat:ears', () => {
+    const outer = extrude(blob([[-0.08, 0], [0.08, 0], [0.02, 0.14], [0, 0.16], [-0.02, 0.14]], 24), 0.03, 0.01);
+    const inner = extrude(blob([[-0.045, 0.015], [0.045, 0.015], [0.01, 0.1], [-0.01, 0.1]], 20), 0.01, 0.004);
+    const P: Piece[] = [];
+    for (const s of [-1, 1]) {
+      P.push({ g: outer, p: [s * 0.13, 0.03, 0], r: [0, 0, -s * 0.3], c: '#2b2b33' });
+      P.push({ g: inner, p: [s * 0.13 + s * 0.004, 0.035, -0.018], r: [0, 0, -s * 0.3], c: '#ff9ec7' });
+    }
+    return merge(P);
+  });
+
+const beanie = () => geo('hat:beanie', () => scaleUV(revolve([[0.212, 0], [0.214, 0.08], [0.19, 0.18], [0.12, 0.255], [0, 0.275]], { segs: 32, n: 14 }), 3, 1.4));
+const beanieCuff = () => geo('hat:beanieCuff', () => scaleUV(revolve([[0.214, -0.02], [0.232, 0.0], [0.236, 0.04], [0.228, 0.075], [0.21, 0.08]], { segs: 32, n: 8 }), 3, 0.5));
+const pompom = () =>
+  geo('hat:pompom', () => merge(Array.from({ length: 7 }, (_, i) => ({ g: SPHERE_MID(), p: [Math.sin(i * 2.4) * 0.03, Math.cos(i * 1.7) * 0.025, Math.cos(i * 2.4) * 0.03] as V3, s: 0.045 }))));
+
+const cowBrim = () =>
+  geo('hat:cowBrim', () =>
+    revolve(
+      [
+        [0.13, 0.01],
+        [0.2, 0.0],
+        [0.27, 0.01],
+        [0.29, 0.03],
+        [0.275, 0.04],
+        [0.2, 0.022],
+        [0.13, 0.03],
+      ],
+      { segs: 44, n: 14, sz: 0.88, lift: (u, r) => Math.max(0, r - 0.17) * 1.3 * Math.sin(u * Math.PI * 2) ** 2 - Math.max(0, r - 0.2) * 0.25 * Math.cos(u * Math.PI * 2) ** 2 },
+    ),
+  );
+const cowCrown = () =>
+  geo('hat:cowCrown', () =>
+    revolve(
+      [
+        [0.14, 0.0],
+        [0.148, 0.1],
+        [0.13, 0.18],
+        [0.09, 0.205],
+        [0, 0.19],
+      ],
+      { segs: 36, n: 14, sz: 0.86, mod: (u, y, r) => r * (1 - 0.18 * Math.max(0, -Math.cos(u * Math.PI * 2)) ** 3 * bump(y, 0.17, 0.09)) },
+    ),
+  );
+const cowBand = () =>
+  geo('hat:cowBand', () => {
+    const star = new THREE.Shape();
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + Math.PI / 2;
+      const r = i % 2 ? 0.011 : 0.024;
+      if (i) star.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      else star.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    return merge([
+      { g: revolve([[0.15, 0.02], [0.151, 0.045]], { segs: 36, n: 2, sz: 0.86 }), c: '#ffffff' },
+      { g: extrude(star, 0.006, 0.002), p: [0.05, 0.035, -0.128], r: [0, 0.35, 0], c: '#e8ecf1' },
+    ]);
+  });
+const cowStitch = () =>
+  geo('hat:cowStitch', () => {
+    const P: Piece[] = [];
+    for (let i = 0; i < 48; i++) {
+      const a = (i / 48) * Math.PI * 2;
+      const r = 0.255;
+      const lift = (r - 0.17) * 1.3 * Math.sin(a) ** 2 - (r - 0.2) * 0.25 * Math.cos(a) ** 2;
+      P.push({ g: BOX(), p: [Math.sin(a) * r, 0.033 + lift, Math.cos(a) * r * 0.88], r: [0, a, 0], s: [0.012, 0.004, 0.004], c: '#e8d2a8' });
+    }
+    return merge(P);
+  });
+
+const halo = () => geo('hat:halo', () => new THREE.TorusGeometry(0.17, 0.026, 10, 40));
+const sparkles = () =>
+  geo('hat:sparkles', () => {
+    const o = new THREE.OctahedronGeometry(1, 0);
+    return merge([0, 2.1, 4.2].map((a) => ({ g: o, p: [Math.sin(a) * 0.2, 0.03, Math.cos(a) * 0.2] as V3, s: [0.012, 0.03, 0.012] as V3 })));
+  });
 
 export function Hat({ hat, fit, accent, rig }: { hat: HatId; fit: Fit; accent: string; rig: Rig }): ReactNode {
   const y = fit.hatY;
   const s = fit.hatS ?? 1;
   const at = (children: ReactNode, r?: V3) => (
-    <group position={[0, y, 0]} rotation={r} scale={s}>
+    <group position={[0, y, fit.hatZ ?? 0]} rotation={r} scale={s}>
       {children}
     </group>
   );
@@ -42,118 +258,81 @@ export function Hat({ hat, fit, accent, rig }: { hat: HatId; fit: Fit; accent: s
     case 'party':
       return at(
         <>
-          <Cone r={0.12} h={0.3} c={accent} p={[0, 0.14, 0]} />
-          {[0.06, 0.14, 0.22].map((h, i) => (
-            <Ring key={h} r={0.11 - h * 0.35} t={0.012} c={i % 2 ? '#ffe066' : '#ffffff'} p={[0, h, 0]} rot={[Math.PI / 2, 0, 0]} />
-          ))}
-          <Ball r={0.045} c="#ffffff" p={[0, 0.3, 0]} />
+          <G g={partyCone()} c="#ffffff" map={partyTex(accent)} />
+          <G g={partyTrim()} vc f shadow={false} />
         </>,
         [0, 0, 0.2],
       );
     case 'propeller':
       return at(
         <group position={[0, -0.04, 0]}>
-          <mesh castShadow>
-            <sphereGeometry args={[0.2, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
-            <Toon color={accent} />
-          </mesh>
-          {/* Panels in alternating colours, and a peak. */}
-          {[0, 1, 2, 3].map((i) => (
-            <mesh key={i} rotation={[0, (i * Math.PI) / 2, 0]}>
-              <sphereGeometry args={[0.203, 10, 10, 0, Math.PI / 4, 0, Math.PI / 2]} />
-              <Toon color="#ffe066" />
-            </mesh>
-          ))}
-          <Box w={0.2} h={0.02} d={0.14} c={accent} p={[0, 0, -0.22]} />
-          <Cyl rt={0.012} rb={0.012} h={0.12} c="#333" p={[0, 0.24, 0]} />
+          <G g={capDome()} c="#ffffff" map={ringStripeTex(accent, '#ffe066', 6)} />
+          <G g={capPeak()} c={accent} map={clothTex()} p={[0, 0.005, -0.19]} r={[-0.12, 0, 0]} />
+          <G g={propHub()} vc />
           <group ref={rig.spin} position={[0, 0.3, 0]}>
-            <Box w={0.42} h={0.015} d={0.07} c="#ff4d4d" p={[0.1, 0, 0]} />
-            <Box w={0.42} h={0.015} d={0.07} c="#4da3ff" p={[-0.1, 0, 0]} />
-            <Ball r={0.025} c="#ffe066" />
+            <G g={propBlades()} vc />
           </group>
         </group>,
       );
     case 'tophat':
       return at(
         <>
-          <Cyl rt={0.24} rb={0.24} h={0.03} c="#16161c" />
-          <Cyl rt={0.15} rb={0.15} h={0.32} c="#16161c" p={[0, 0.17, 0]} />
-          <Cyl rt={0.155} rb={0.155} h={0.06} c={accent} p={[0, 0.05, 0]} />
-          {/* A playing card tucked in the band. */}
-          <Box w={0.06} h={0.085} d={0.005} c="#ffffff" p={[0.08, 0.1, -0.14]} r={[0, 0.5, 0.2]} />
+          <G g={topBrim()} c="#2a2a33" map={feltTex()} />
+          <G g={topCrown()} c="#2a2a33" map={feltTex()} />
+          <G g={topBand()} c={accent} map={clothTex()} />
+          <G g={topBits()} vc shadow={false} />
         </>,
         [0.1, 0, -0.1],
       );
     case 'cone':
       return at(
         <>
-          <Box w={0.34} h={0.04} d={0.34} c="#ff7a1a" />
-          <Cone r={0.15} h={0.42} c="#ff7a1a" p={[0, 0.22, 0]} />
-          <Cyl rt={0.1} rb={0.12} h={0.07} c="#ffffff" p={[0, 0.2, 0]} />
-          <Cyl rt={0.055} rb={0.07} h={0.05} c="#ffffff" p={[0, 0.32, 0]} />
+          <G g={trafficCone()} c="#ff7a1a" />
+          <G g={coneBands()} vc />
         </>,
         [0, 0, -0.12],
       );
     case 'crown':
       return at(
         <>
-          <mesh position={[0, 0.06, 0]}>
-            <cylinderGeometry args={[0.17, 0.16, 0.12, 16, 1, true]} />
-            <Toon color="#ffc93b" side={DOUBLE} />
-          </mesh>
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <group key={i}>
-              <Cone r={0.04} h={0.1} c="#ffc93b" p={[Math.sin(i * 1.047) * 0.16, 0.16, Math.cos(i * 1.047) * 0.16]} seg={6} />
-              <Ball r={0.018} c="#ffe8a0" p={[Math.sin(i * 1.047) * 0.16, 0.22, Math.cos(i * 1.047) * 0.16]} />
-            </group>
-          ))}
-          <Ball r={0.032} c="#ff3355" p={[0, 0.07, -0.17]} e="#ff1a40" ei={0.4} />
-          <Ball r={0.024} c="#3aa0ff" p={[-0.12, 0.07, -0.12]} e="#1a70ff" ei={0.4} />
-          <Ball r={0.024} c="#3ad17a" p={[0.12, 0.07, -0.12]} e="#1ab060" ei={0.4} />
+          <G g={crownCap()} c={accent} p={[0, 0.02, 0]} s={[1, 0.7, 1]} f />
+          <G g={crownBand()} c={GOLD} p={[0, 0.03, -0.17]} />
+          <G g={crownJewels()} vc p={[0, 0, -0.17]} e="#331a00" ei={0.4} shadow={false} />
+          <G g={crownFur()} c="#ffffff" map={ermineTex()} p={[0, 0.03, 0]} r={[Math.PI / 2, 0, 0]} f />
         </>,
       );
     case 'catears':
       return at(
         <>
-          <Ring r={0.21} t={0.018} c={accent} arc={Math.PI} p={[0, -0.12, 0]} />
-          {[-1, 1].map((side) => (
-            <group key={side} position={[side * 0.13, 0.05, 0]} rotation={[0, 0, -side * 0.3]}>
-              <Cone r={0.08} h={0.16} c="#2b2b33" s={[1, 1, 0.45]} />
-              <Cone r={0.05} h={0.1} c="#ff9ec7" p={[0, -0.02, -0.025]} s={[1, 1, 0.3]} />
-            </group>
-          ))}
+          <G g={earBand()} c={accent} p={[0, -0.12, 0]} />
+          <G g={ears()} vc />
         </>,
       );
     case 'beanie':
       return at(
         <group position={[0, -0.06, 0]}>
-          <mesh castShadow scale={[1, 1.15, 1]}>
-            <sphereGeometry args={[0.21, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
-            <Toon color={accent} fur />
-          </mesh>
-          <Ring r={0.205} t={0.045} c="#f4efe6" rot={[Math.PI / 2, 0, 0]} f />
-          <Ball r={0.07} c="#f4efe6" p={[0, 0.26, 0]} f />
+          <G g={beanie()} c={accent} map={knitTex()} s={[1, 1.1, 1]} />
+          <G g={beanieCuff()} c={accent} map={knitTex()} />
+          <G g={pompom()} c="#f4efe6" p={[0, 0.31, 0]} f />
         </group>,
         [0.05, 0, 0.12],
       );
     case 'cowboy':
       return at(
         <>
-          {/* Brim curled up at the sides, a pinched crown and a band. */}
-          <mesh rotation={[Math.PI / 2, 0, 0]} scale={[1, 0.85, 0.25]} castShadow>
-            <torusGeometry args={[0.24, 0.07, 8, 24]} />
-            <Toon color="#9a6634" />
-          </mesh>
-          <Cyl rt={0.25} rb={0.25} h={0.02} c="#9a6634" seg={24} s={[1, 1, 0.85]} />
-          <Cyl rt={0.12} rb={0.15} h={0.2} c="#a8703a" p={[0, 0.1, 0]} s={[1, 1, 0.85]} />
-          <Box w={0.04} h={0.06} d={0.22} c="#8a5a2c" p={[0, 0.2, 0]} />
-          <Cyl rt={0.152} rb={0.152} h={0.04} c={accent} p={[0, 0.03, 0]} s={[1, 1, 0.85]} />
+          <G g={cowBrim()} c="#9a6634" map={feltTex()} />
+          <G g={cowCrown()} c="#a8703a" map={feltTex()} />
+          <G g={cowBand()} vc c={accent} />
+          <G g={cowStitch()} vc shadow={false} />
         </>,
         [-0.05, 0, 0.06],
       );
     case 'halo':
       return at(
-        <Ring r={0.17} t={0.028} c="#ffd23a" e="#ffb800" ei={1.2} p={[0, 0.16, 0]} rot={[Math.PI / 2 - 0.4, 0, 0]} f={false} />,
+        <group position={[0, 0.16, 0]} rotation={[Math.PI / 2 - 0.4, 0, 0]}>
+          <G g={halo()} c="#ffe27a" e="#ffb800" ei={1.4} shadow={false} />
+          <G g={sparkles()} c="#fff6c8" e="#fff0a0" ei={2} r={[-Math.PI / 2, 0, 0]} shadow={false} />
+        </group>,
       );
     default:
       return null;
@@ -162,74 +341,112 @@ export function Hat({ hat, fit, accent, rig }: { hat: HatId; fit: Fit; accent: s
 
 // ------------------------------------------------------------------ face
 
+const q = (x: number) => Math.round(x * 200) / 200;
+
+/** Sunglasses or heart specs sized to the eyes: frames, lenses, bridge and arms. */
+const specs = (hearts: boolean, L: number, ex: number) =>
+  geo(`face:specs:${hearts}:${q(L)}:${q(ex)}`, () => {
+    const P: Piece[] = [];
+    const frame = hearts ? '#ff4f8b' : '#121419';
+    const lensC = hearts ? '#ff8fb5' : '#1c2433';
+    const sides = ex > 0 ? [-1, 1] : [0];
+    const wide = ex > 0 ? 1 : hearts ? 0.8 : 1.3;
+    for (const side of sides) {
+      const x = side * ex;
+      if (hearts) {
+        const heart = (k: number) => {
+          const sh = new THREE.Shape();
+          sh.moveTo(0, -0.42 * k);
+          sh.bezierCurveTo(0.5 * k, -0.05 * k, 0.55 * k, 0.4 * k, 0.25 * k, 0.42 * k);
+          sh.bezierCurveTo(0.08 * k, 0.43 * k, 0, 0.3 * k, 0, 0.22 * k);
+          sh.bezierCurveTo(0, 0.3 * k, -0.08 * k, 0.43 * k, -0.25 * k, 0.42 * k);
+          sh.bezierCurveTo(-0.55 * k, 0.4 * k, -0.5 * k, -0.05 * k, 0, -0.42 * k);
+          return sh;
+        };
+        const outer = heart(L * wide * 1.05);
+        outer.holes.push(new THREE.Path(heart(L * wide * 0.8).getPoints(10).reverse()));
+        P.push({ g: extrude(outer, 0.02, 0.006, { curve: 8 }), p: [x, 0, 0], c: frame });
+        P.push({ g: extrude(heart(L * wide * 0.82), 0.006, 0.002, { curve: 8 }), p: [x, 0, 0.004], c: lensC });
+      } else {
+        const rim = roundRect(L * wide * 1.05, L * 0.78, L * 0.28);
+        rim.holes.push(new THREE.Path(roundRect(L * wide * 0.86, L * 0.6, L * 0.2).getPoints(6).reverse()));
+        P.push({ g: extrude(rim, 0.02, 0.006), p: [x, 0, 0], c: frame });
+        P.push({ g: extrude(roundRect(L * wide * 0.88, L * 0.62, L * 0.2), 0.006, 0.002), p: [x, 0, 0.004], c: lensC });
+      }
+    }
+    const bridge = 2 * ex - L * 1.05;
+    if (ex > 0 && bridge > 0) P.push({ g: tube([[-bridge / 2 - 0.01, L * 0.12, 0], [0, L * 0.2, -0.005], [bridge / 2 + 0.01, L * 0.12, 0]], 0.01, { seg: 6, radial: 6 }), c: frame });
+    for (const side of [-1, 1]) {
+      const x = side * (ex + L * wide * 0.52);
+      P.push({ g: new THREE.BoxGeometry(0.014, 0.02, 0.24), p: [x, L * 0.15, 0.12], c: frame });
+    }
+    return merge(P);
+  });
+const specShine = (L: number, ex: number) =>
+  geo(`face:specShine:${q(L)}:${q(ex)}`, () =>
+    merge(
+      (ex > 0 ? [-1, 1] : [0]).flatMap((side) => [
+        { g: new THREE.BoxGeometry(L * 0.1, L * 0.42, 0.002), p: [side * ex - L * 0.22, L * 0.05, -0.014] as V3, r: [0, 0, -0.55] as V3 },
+        { g: new THREE.BoxGeometry(L * 0.05, L * 0.26, 0.002), p: [side * ex - L * 0.08, L * 0.02, -0.014] as V3, r: [0, 0, -0.55] as V3 },
+      ]),
+    ),
+  );
+const monocle = (r: number) =>
+  geo(`face:monocle:${q(r)}`, () => {
+    const pts: V3[] = [];
+    for (let i = 0; i <= 8; i++) pts.push([r * 1.15 + i * 0.012, -r * 1.1 - i * 0.04 - Math.sin(i * 0.5) * 0.01, 0.01 + i * 0.016]);
+    return merge([
+      { g: new THREE.TorusGeometry(r * 1.2, 0.011, 8, 28), c: '#e0b440' },
+      { g: tube(pts, 0.004, { seg: 24, radial: 4 }), c: '#e0b440' },
+      { g: SPHERE_LO(), p: [r * 1.2, -r * 0.0, 0], s: 0.012, c: '#c99a2a' },
+    ]);
+  });
+const moustache = () =>
+  geo('face:moustache', () => {
+    const P: Piece[] = [];
+    for (const s of [-1, 1]) {
+      P.push({
+        g: tube([[s * 0.008, 0.005, 0], [s * 0.05, -0.008, -0.004], [s * 0.1, -0.005, 0.0], [s * 0.135, 0.025, 0.005], [s * 0.12, 0.05, 0.008], [s * 0.1, 0.035, 0.008]], [0.03, 0.034, 0.024, 0.014, 0.009, 0.006], { seg: 24, radial: 10 }),
+        c: '#3b2416',
+      });
+    }
+    return merge(P);
+  });
+
 export function Face({ face, fit }: { face: FaceId; fit: Fit }): ReactNode {
   const [ey, ez, ex, er] = fit.eye;
   const L = Math.max(er * 2.5, 0.12);
   switch (face) {
     case 'shades':
-    case 'hearts': {
-      const hearts = face === 'hearts';
-      const bridge = 2 * ex - L;
+    case 'hearts':
       return (
         <group position={[0, ey, ez]}>
-          {(ex > 0 ? [-1, 1] : [0]).map((side) => (
-            <group key={side} position={[side * ex, 0, 0]}>
-              {hearts ? (
-                <group scale={[L, L, L]}>
-                  <Ball r={0.3} c="#ff4f8b" e="#ff2f6b" ei={0.35} p={[-0.2, 0.08, 0]} s={[1, 1, 0.35]} />
-                  <Ball r={0.3} c="#ff4f8b" e="#ff2f6b" ei={0.35} p={[0.2, 0.08, 0]} s={[1, 1, 0.35]} />
-                  <Cone r={0.42} h={0.55} c="#ff4f8b" p={[0, -0.25, 0]} rot={[0, 0, Math.PI]} s={[1, 1, 0.3]} seg={4} />
-                </group>
-              ) : (
-                <>
-                  <Box w={L * (ex > 0 ? 1 : 1.6)} h={L * 0.72} d={0.03} c="#121419" />
-                  <Box w={L * 0.12} h={L * 0.38} d={0.005} c="#ffffff" p={[-L * 0.2, L * 0.08, -0.017]} r={[0, 0, -0.5]} />
-                </>
-              )}
-            </group>
-          ))}
-          {bridge > 0 && <Box w={bridge + 0.02} h={0.022} d={0.02} c={hearts ? '#ff4f8b' : '#121419'} p={[0, L * 0.15, 0]} />}
-          {/* Arms back to the ears. */}
-          {[-1, 1].map((side) => (
-            <Box key={side} w={0.015} h={0.02} d={0.24} c={hearts ? '#ff4f8b' : '#121419'} p={[side * (ex + L * (ex > 0 ? 0.5 : 0.8)), L * 0.15, 0.12]} />
-          ))}
+          <G g={specs(face === 'hearts', L, ex)} vc shadow={false} />
+          <Shine g={specShine(L, ex)} />
         </group>
       );
-    }
     case 'monocle':
       return (
         <group position={[ex, ey, ez - 0.005]}>
-          <Ring r={er * 1.2} t={0.012} c="#e0b440" />
+          <G g={monocle(er)} vc shadow={false} />
           <mesh>
-            <circleGeometry args={[er * 1.2, 20]} />
-            <meshBasicMaterial color="#cfefff" transparent opacity={0.3} />
+            <circleGeometry args={[er * 1.2, 24]} />
+            <meshBasicMaterial color="#cfefff" transparent opacity={0.28} />
           </mesh>
-          <Glint r={er * 0.2} p={[er * 0.45, er * 0.45, -0.01]} />
-          {/* The chain, dangling. */}
-          {[0, 1, 2, 3, 4].map((i) => (
-            <Ball key={i} r={0.008} c="#e0b440" p={[er * 1.1 + i * 0.012, -er * 1.2 - i * 0.04, 0.01 + i * 0.015]} f={false} />
-          ))}
+          <Shine g={SPHERE_LO()} p={[er * 0.5, er * 0.5, -0.01]} s={[er * 0.22, er * 0.12, 0.002]} r={[0, 0, 0.7]} />
         </group>
       );
     case 'moustache': {
       const [my, mz] = fit.mouth;
-      return (
-        <group position={[0, my, mz - 0.02]}>
-          {[-1, 1].map((side) => (
-            <group key={side}>
-              <Ball r={0.05} c="#3b2416" p={[side * 0.055, 0, 0]} s={[1.6, 0.7, 0.8]} rot={[0, 0, side * 0.25]} f />
-              <Ring r={0.025} t={0.014} c="#3b2416" p={[side * 0.13, 0.025, 0]} rot={[0, 0, side > 0 ? -0.8 : Math.PI - 2.3]} arc={Math.PI * 1.4} f />
-            </group>
-          ))}
-        </group>
-      );
+      return <G g={moustache()} vc f p={[0, my, mz - 0.02]} shadow={false} />;
     }
     case 'clown': {
       const [ny, nz] = fit.nose;
       return (
         <group position={[0, ny, nz - 0.03]}>
-          <Ball r={0.06} c="#ff2a2a" e="#ff1010" ei={0.3} f={false} />
-          <Glint r={0.014} p={[0.02, 0.025, -0.052]} />
+          <G g={SPHERE()} c="#ff2a2a" e="#ff1010" ei={0.25} s={0.062} shadow={false} />
+          <Shine g={SPHERE_LO()} p={[0.022, 0.024, -0.05]} s={[0.016, 0.011, 0.006]} />
+          <Shine g={SPHERE_LO()} p={[-0.02, -0.022, -0.054]} s={0.005} />
         </group>
       );
     }
@@ -260,6 +477,111 @@ export function Band({ rt, rb, h, c, p, arc = Math.PI * 2, f }: { rt: number; rb
   );
 }
 
+const bowtie = () =>
+  geo('out:bowtie', () => {
+    const wing = extrude(blob([[0, 0.02], [0.05, 0.05], [0.1, 0.045], [0.11, 0], [0.1, -0.045], [0.05, -0.05], [0, -0.02]], 28), 0.04, 0.012, { curve: 8 });
+    const wingL = extrude(blob([[0, -0.02], [-0.05, -0.05], [-0.1, -0.045], [-0.11, 0], [-0.1, 0.045], [-0.05, 0.05], [0, 0.02]], 28), 0.04, 0.012, { curve: 8 });
+    return merge([
+      { g: wing, r: [0, 0.15, 0.06] },
+      { g: wingL, r: [0, -0.15, -0.06] },
+      { g: new RoundedBoxGeometry(0.04, 0.05, 0.05, 2, 0.015), p: [0, 0, -0.008] },
+    ]);
+  });
+const tag = () =>
+  geo('out:tag', () => {
+    const bone = blob([[-0.025, 0.006], [0.025, 0.006], [0.032, 0.014], [0.036, 0], [0.032, -0.014], [0.025, -0.006], [-0.025, -0.006], [-0.032, -0.014], [-0.036, 0], [-0.032, 0.014]], 30);
+    return merge([
+      { g: extrude(roundRect(0.075, 0.1, 0.03), 0.008, 0.003), c: '#d8b45a' },
+      { g: extrude(bone, 0.004, 0.0015), p: [0, -0.005, -0.006], c: '#a8832a' },
+      { g: new THREE.TorusGeometry(0.014, 0.004, 5, 12), p: [0, 0.06, 0], r: [0, Math.PI / 2, 0], c: '#c9ccd1' },
+    ]);
+  });
+const chain = (r: number) =>
+  geo(`out:chain:${q(r)}`, () => {
+    const P: Piece[] = [];
+    const n = Math.round((Math.PI * 2 * r) / 0.018);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      P.push({ g: OCTA(), p: [Math.sin(a) * r, 0, Math.cos(a) * r], r: [0, a, i % 2 ? 0 : Math.PI / 2], s: [0.004, 0.009, 0.006], c: '#c9ccd1' });
+    }
+    return merge(P);
+  });
+
+/** A cape hanging from the neck round the back, with soft folds widening towards the hem. */
+const cape = (ny: number, nr: number, bottom: number, wr: number) =>
+  geo(`out:cape:${q(ny)}:${q(nr)}:${q(bottom)}:${q(wr)}`, () => {
+    const arc = Math.PI * 1.05;
+    const g = surface(
+      48,
+      14,
+      (u, v, out) => {
+        const a = (u - 0.5) * arc;
+        const y = ny - (ny - bottom) * (1 - v);
+        const t = 1 - v;
+        const r = nr + 0.04 + (wr + 0.16 - nr - 0.04) * Math.sqrt(t) + Math.sin(u * Math.PI * 9) * 0.025 * t;
+        out.set(Math.sin(a) * r, y, Math.cos(a) * r);
+      },
+      false,
+    );
+    return g;
+  });
+const capeCollar = (nr: number) => geo(`out:capeCollar:${q(nr)}`, () => revolve([[nr + 0.04, -0.02], [nr + 0.06, 0.04], [nr + 0.075, 0.07]], { segs: 32, n: 4, mod: (u, _y, r) => r * (1 - 0.05 * Math.max(0, -Math.cos(u * Math.PI * 2))) }));
+const clasp = () =>
+  geo('out:clasp', () =>
+    merge([
+      { g: new THREE.CylinderGeometry(0.03, 0.03, 0.014, 18), r: [Math.PI / 2, 0, 0], c: GOLD },
+      { g: SPHERE_MID(), p: [0, 0, -0.01], s: [0.016, 0.016, 0.008], c: '#e0303f' },
+      { g: tube([[-0.03, 0.005, 0], [0, -0.02, -0.005], [0.03, 0.005, 0]], 0.004, { seg: 8, radial: 4 }), c: GOLD },
+    ]),
+  );
+
+const tulle = (wr: number, layer: number) =>
+  geo(`out:tulle:${q(wr)}:${layer}`, () =>
+    surface(64, 4, (u, v, out) => {
+      const a = u * Math.PI * 2;
+      const flare = 0.22 + layer * 0.06;
+      const t = 1 - v;
+      const r = wr + 0.01 + flare * t + Math.sin(a * (14 + layer * 3) + layer) * 0.018 * t;
+      out.set(Math.sin(a) * r, -t * (0.1 + layer * 0.03) + Math.sin(a * 7) * 0.012 * t, Math.cos(a) * r);
+    }),
+  );
+
+const briefs = (wr: number) => geo(`out:briefs:${q(wr)}`, () => revolve([[wr * 0.72, -0.22], [wr * 0.85, -0.17], [wr + 0.01, -0.06], [wr + 0.016, 0]], { segs: 32, n: 8 }));
+const briefHearts = (wr: number) =>
+  geo(`out:briefHearts:${q(wr)}`, () => {
+    const heart = new THREE.Shape();
+    heart.moveTo(0, -0.02);
+    heart.bezierCurveTo(0.025, 0, 0.025, 0.022, 0.012, 0.022);
+    heart.bezierCurveTo(0.004, 0.022, 0, 0.015, 0, 0.01);
+    heart.bezierCurveTo(0, 0.015, -0.004, 0.022, -0.012, 0.022);
+    heart.bezierCurveTo(-0.025, 0.022, -0.025, 0, 0, -0.02);
+    return merge(
+      [-0.09, 0.07, -0.01].map((x, i) => ({ g: extrude(heart, 0.004, 0.002, { cyl: wr }), p: [x, -0.07 - (i % 2) * 0.05, -wr - 0.008] as V3, r: [0, -x / wr, 0] as V3, c: '#ff4f6e' })),
+    );
+  });
+
+const floatRing = (wr: number) => geo(`out:float:${q(wr)}`, () => new THREE.TorusGeometry(wr + 0.11, 0.1, 14, 40));
+/** A rubber duck with a face: body, head, beak, eyes and a little wing. */
+const duck = () =>
+  geo('out:duck', () => {
+    const P: Piece[] = [
+      { g: SPHERE(), p: [0, 0, 0.02], s: [0.09, 0.07, 0.11], c: '#ffd93b' },
+      { g: SPHERE(), p: [0, 0.09, -0.03], s: 0.065, c: '#ffd93b' },
+      { g: CONE(), p: [0, 0.08, 0.13], r: [-Math.PI / 2 - 0.6, 0, 0], s: [0.025, 0.05, 0.02], c: '#ffd93b' },
+      { g: SPHERE(), p: [0, 0.075, -0.098], s: [0.04, 0.015, 0.03], c: '#ff8c1a' },
+      { g: SPHERE(), p: [0, 0.06, -0.093], s: [0.032, 0.01, 0.025], c: '#e06a10' },
+    ];
+    for (const s of [-1, 1]) {
+      P.push({ g: SPHERE_MID(), p: [s * 0.03, 0.11, -0.075], s: [0.016, 0.02, 0.012], c: '#ffffff' });
+      P.push({ g: SPHERE_LO(), p: [s * 0.03, 0.108, -0.086], s: [0.009, 0.012, 0.005], c: '#15161c' });
+      P.push({ g: SPHERE(), p: [s * 0.082, 0.01, 0.03], r: [0, 0, s * 0.3], s: [0.015, 0.04, 0.06], c: '#f5c41f' });
+      P.push({ g: SPHERE_LO(), p: [s * 0.045, 0.085, -0.07], s: [0.014, 0.008, 0.004], c: '#ff9a7a' });
+    }
+    return merge(P);
+  });
+const duckGlints = () => geo('out:duckGlints', () => merge([-1, 1].map((s) => ({ g: SPHERE_LO(), p: [s * 0.03 + 0.004, 0.114, -0.091] as V3, s: 0.0035 }))));
+const valve = () => geo('out:valve', () => merge([{ g: new THREE.CylinderGeometry(0.018, 0.022, 0.03, 10), c: '#ffffff' }, { g: SPHERE_LO(), p: [0, 0.018, 0], s: 0.016, c: '#e9e9e9' }]));
+
 export function BodyGear({ outfit, fit, accent }: { outfit: OutfitId; fit: Fit; accent: string }): ReactNode {
   if (fit.own?.includes(outfit)) return null;
   const [ny, nz, nr] = fit.neck;
@@ -267,75 +589,69 @@ export function BodyGear({ outfit, fit, accent }: { outfit: OutfitId; fit: Fit; 
   let piece: ReactNode = null;
   switch (outfit) {
     case 'bowtie':
-      piece = (
-        <group position={[0, ny - 0.03, nz - nr - 0.03]}>
-          {[-1, 1].map((side) => (
-            <Cone key={side} r={0.06} h={0.11} c="#e0303f" p={[side * 0.055, 0, 0]} rot={[0, 0, side * Math.PI / 2]} s={[1, 1, 0.5]} />
-          ))}
-          {[-1, 1].map((side) => (
-            <Ball key={side} r={0.012} c="#ffffff" p={[side * 0.07, 0.015, -0.03]} />
-          ))}
-          <Ball r={0.032} c="#c41f2e" s={[1, 1, 0.8]} />
-        </group>
-      );
+      piece = <G g={bowtie()} c="#ffffff" map={dotsTex('#e0303f')} p={[0, ny - 0.03, nz - nr - 0.035]} />;
       break;
     case 'dogtag':
       piece = (
         <group position={[0, ny, nz]}>
-          <Ring r={nr + 0.01} t={0.014} c="#c9ccd1" rot={[Math.PI / 2 + 0.3, 0, 0]} />
-          <group position={[0, -0.1, -nr - 0.02]}>
-            <Ring r={0.015} t={0.006} c="#c9ccd1" p={[0, 0.06, 0]} />
-            <Cyl rt={0.055} rb={0.055} h={0.012} c="#d8b45a" r={[Math.PI / 2, 0, 0]} />
-            <Ball r={0.012} c="#7a5a20" p={[0, 0, -0.008]} s={[1.6, 1, 0.3]} />
-            <Glint r={0.008} p={[0.025, 0.025, -0.01]} />
+          <group rotation={[0.3, 0, 0]}>
+            <G g={chain(nr + 0.012)} vc shadow={false} />
+          </group>
+          <group position={[0, -0.1, -nr - 0.035]} rotation={[0.25, 0, 0.05]}>
+            <G g={tag()} vc shadow={false} />
+            <Shine g={SPHERE_LO()} p={[0.022, 0.03, -0.008]} s={[0.008, 0.012, 0.002]} r={[0, 0, 0.6]} />
           </group>
         </group>
       );
       break;
     case 'cape': {
       const bottom = Math.max(wy - 0.3, -0.78);
-      const h = ny - bottom;
       piece = (
-        <>
-          <Band rt={nr + 0.03} rb={wr + 0.14} h={h} c={accent} p={[0, ny - h / 2, nz + 0.02]} arc={Math.PI * 0.95} />
-          <Ball r={0.035} c="#ffc93b" p={[0, ny - 0.02, nz - nr - 0.02]} />
-        </>
+        <group position={[0, 0, nz + 0.02]}>
+          <G g={cape(ny, nr, bottom, wr)} c={accent} map={clothTex()} side={DOUBLE} />
+          <G g={capeCollar(nr)} c={accent} map={clothTex()} p={[0, ny - 0.01, 0]} side={DOUBLE} />
+          <G g={clasp()} vc p={[0, ny - 0.02, -nr - 0.04]} shadow={false} />
+        </group>
       );
       break;
     }
     case 'tutu':
       piece = (
         <group position={[0, wy, wz]}>
-          <Band rt={wr * 0.98} rb={wr + 0.22} h={0.13} c="#ff9ec7" p={[0, 0, 0]} />
-          <Band rt={wr} rb={wr + 0.28} h={0.14} c="#ffd0e4" p={[0, -0.05, 0]} />
-          <Ring r={wr + 0.005} t={0.025} c="#ff6fae" rot={[Math.PI / 2, 0, 0]} p={[0, 0.06, 0]} />
+          {['#ff9ec7', '#ffb8d6', '#ffd0e4'].map((c, i) => (
+            <mesh key={c} geometry={tulle(wr, i)} position={[0, -i * 0.02, 0]} castShadow={i === 0}>
+              <Toon color={c} side={DOUBLE} transparent opacity={0.88} depthWrite={i === 0} />
+            </mesh>
+          ))}
+          <G g={SPHERE_MID()} c="#ff6fae" p={[0, 0.01, -wr - 0.03]} s={[0.04, 0.025, 0.025]} shadow={false} />
+          <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
+            <torusGeometry args={[wr + 0.005, 0.025, 8, 36]} />
+            <Toon color="#ff6fae" />
+          </mesh>
         </group>
       );
       break;
     case 'briefs':
       piece = (
         <group position={[0, wy, wz]}>
-          <Band rt={wr + 0.015} rb={wr * 0.8} h={0.2} c="#f6f4ee" p={[0, -0.11, 0]} />
-          <Ring r={wr + 0.015} t={0.03} c={accent} rot={[Math.PI / 2, 0, 0]} />
-          {/* Little hearts on the front. */}
-          {[-0.08, 0.06].map((x, i) => (
-            <Ball key={x} r={0.025} c="#ff4f6e" p={[x, -0.08 - i * 0.04, -wr - 0.005]} s={[1, 1, 0.3]} />
-          ))}
+          <G g={briefs(wr)} c="#f6f4ee" map={clothTex()} side={DOUBLE} />
+          <mesh rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[wr + 0.016, 0.028, 8, 36]} />
+            <Toon color={accent} map={knitTex()} />
+          </mesh>
+          <G g={briefHearts(wr)} vc shadow={false} />
         </group>
       );
       break;
     case 'floatie':
       piece = (
         <group position={[0, wy, wz]}>
-          {Array.from({ length: 8 }, (_, i) => (
-            <Ring key={i} r={wr + 0.11} t={0.1} c={i % 2 ? '#ffffff' : '#ff5a6e'} arc={Math.PI / 4 + 0.01} rot={[Math.PI / 2, 0, (i * Math.PI) / 4]} />
-          ))}
-          {/* A rubber duck head on the front. */}
+          <G g={floatRing(wr)} c="#ffffff" map={ringStripeTex('#ff5a6e', '#ffffff', 8)} r={[Math.PI / 2, 0, 0]} />
+          <Shine g={SPHERE_LO()} p={[-(wr + 0.06), 0.085, -(wr + 0.03) * 0.6]} s={[0.04, 0.008, 0.012]} r={[0, 0.6, 0]} />
+          <G g={valve()} vc p={[wr + 0.15, 0.09, 0.06]} shadow={false} />
           <group position={[0, 0.12, -wr - 0.12]}>
-            <Ball r={0.09} c="#ffd93b" />
-            <Cone r={0.04} h={0.07} c="#ff8c1a" p={[0, -0.01, -0.1]} rot={[-Math.PI / 2, 0, 0]} s={[1.4, 1, 0.6]} />
-            <Ball r={0.015} c="#15161c" p={[-0.04, 0.03, -0.075]} />
-            <Ball r={0.015} c="#15161c" p={[0.04, 0.03, -0.075]} />
+            <G g={duck()} vc />
+            <Shine g={duckGlints()} />
           </group>
         </group>
       );

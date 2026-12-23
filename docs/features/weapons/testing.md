@@ -1,6 +1,6 @@
 # Wacky weapons: testing
 
-**Updated:** 2026-12-18 · [Design](design.md) · [Implementation](implementation.md)
+**Updated:** 2026-12-24 · [Design](design.md) · [Implementation](implementation.md)
 
 ## Acceptance criteria
 - [x] A loadout can change in the lobby, between rounds and while dead, but not while alive in a fight; unknown guns are refused; respawning refills the new gun's magazine. *(`server/src/match.test.ts` › a loadout can change)*
@@ -19,6 +19,11 @@
 - [ ] Each weapon's held model, flight, impact and screen effect look right. *(not proven: held models, auto-equip, rainbow paint splats and grain bursts checked by eye in a 4-browser arena on 2026-12-18; projectiles in flight and the screen effects not yet seen)*
 - [ ] The beam bends, wobbles and ripples from the gun's tip; zapped players flicker violet and jitter; the Zap-O-Matic model shows in hands. *(not proven: checked by eye from screenshots on 2026-12-17)*
 
+- [x] The throw arc ends where the server's flight ends (each pellet of a fan too), stops on other players but never the thrower, and pops at the end of the projectile's life. *(`client/src/systems/aim.test.ts` › sampleArc)*
+- [x] Scoping zooms the Blaster most, the Zap-O-Matic less and throws least, slows mouse look by exactly the zoom, and eases in and out; the camera kick springs back to rest. *(`client/src/systems/aim.test.ts` › scope; camera kick)*
+- [ ] In a real fight, a scoped throw lands on the arc's marker. *(not proven: checked in two browsers on 2026-12-24 for the Clucker, Rainbow Pop, Excalipurr and Ash Flick, 0.000 m off; not an automated test)*
+- [ ] Every character holds every weapon in its own fist without clipping, and each weapon's fire and reload motion reads. *(not proven: checked by eye in the dev pose lab on 2026-12-24)*
+
 ## Playtest checks
 1. Pick the Clucker, lob eggs over a wall at a friend: does the arc feel readable?
 2. Fire at a friend's feet point blank: does the splash on you feel fair or funny?
@@ -26,8 +31,10 @@
 4. Zap-O-Matic vs Blaster: is the clinging beam too strong up close, or useless past its range?
 5. Can you shove a friend into a trap with the beam? Does a zapped friend's flicker read at a glance?
 6. Signature weapons: does each character's weapon feel like them? Are any too strong (bajra point blank, Excalipurr's 55) or too annoying (snot, dizzy, smoke)?
+7. Scope a throw over cover: does the arc make lobs easy without making them free?
 
 ## History
 - 2026-12-17: criteria written.
 - 2026-12-17: Zap-O-Matic criteria added.
 - 2026-12-18: signature weapon criteria added.
+- 2026-12-24: scope, arc and animation criteria added.

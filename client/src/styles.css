@@ -7,7 +7,42 @@ canvas { display: block; touch-action: none; }
 .crosshair {
   position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px;
   border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.6);
+  --gap: 11px; --tick: 7px;
 }
+/* Four ticks around the dot: faint at the hip, closing in when scoped (right mouse). */
+.crosshair i {
+  position: absolute; left: 2px; top: 3px; width: 2px; height: var(--tick); margin-top: calc(var(--tick) / -2);
+  background: #fff; border-radius: 1px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45); opacity: 0.55;
+  transition: transform 150ms ease-out, opacity 150ms, height 150ms, margin 150ms, background-color 150ms;
+}
+.crosshair i:nth-child(1) { transform: rotate(0deg) translateY(calc(-1 * var(--gap))); }
+.crosshair i:nth-child(2) { transform: rotate(90deg) translateY(calc(-1 * var(--gap))); }
+.crosshair i:nth-child(3) { transform: rotate(180deg) translateY(calc(-1 * var(--gap))); }
+.crosshair i:nth-child(4) { transform: rotate(270deg) translateY(calc(-1 * var(--gap))); }
+.crosshair.scoped { --gap: 8px; --tick: 6px; }
+.crosshair.scoped.kind-beam { --gap: 7px; }
+.crosshair.scoped.kind-hitscan { --gap: 5px; --tick: 5px; }
+.crosshair.scoped i { opacity: 1; }
+.crosshair.on-target i { background: #ffb347; }
+/* Scoped in: soft darker edges; the Blaster adds a light scope ring. */
+.scope-vignette {
+  position: absolute; inset: 0; opacity: 0; transition: opacity 150ms ease-out;
+  background: radial-gradient(ellipse 75% 70% at 50% 50%, transparent 55%, rgba(14, 20, 32, 0.42) 100%);
+}
+.scope-vignette.on { opacity: 1; }
+.scope-ring {
+  position: absolute; left: 50%; top: 50%; width: 44vmin; height: 44vmin; border-radius: 50%;
+  transform: translate(-50%, -50%) scale(1.12); opacity: 0;
+  border: 2px solid rgba(255, 255, 255, 0.38);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18), inset 0 0 0 1px rgba(0, 0, 0, 0.12), 0 0 0 100vmax rgba(14, 20, 32, 0.16);
+  transition: opacity 150ms ease-out, transform 150ms ease-out;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.4)) 50% 0 / 2px 5% no-repeat,
+    linear-gradient(rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.4)) 50% 100% / 2px 5% no-repeat,
+    linear-gradient(rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.4)) 0 50% / 5% 2px no-repeat,
+    linear-gradient(rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.4)) 100% 50% / 5% 2px no-repeat;
+}
+.scope-ring.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 .stats {
   position: absolute; left: 24px; bottom: 24px; display: flex; gap: 24px;
   font-size: 28px; font-weight: 800; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6);
