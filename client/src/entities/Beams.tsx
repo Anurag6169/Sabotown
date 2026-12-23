@@ -127,7 +127,10 @@ const vertexShader = /* glsl */ `
     vec3 toCamera = normalize(-mv.xyz);
     vec3 across = toCamera - viewTang * dot(toCamera, viewTang);
     float acrossLength = length(across);
-    vFacing = acrossLength > 1e-4 ? abs(dot(normalize((viewMatrix * vec4(radial, 0.0)).xyz), across / acrossLength)) : 1.0;
+    // No division by zero on either side of the select: Direct3D may evaluate both and let the
+    // NaN through, and one NaN pixel turns the whole screen black once bloom blurs it.
+    float facing = abs(dot(normalize((viewMatrix * vec4(radial, 0.0)).xyz), across / max(acrossLength, 1e-4)));
+    vFacing = acrossLength > 1e-4 ? facing : 1.0;
     vT = t;
     vAlong = along;
     gl_Position = projectionMatrix * mv;
@@ -145,9 +148,10 @@ const fragmentShader = /* glsl */ `
   void main() {
     // Rings ripple out from the gun; edges fade so the tube reads as a soft glow.
     float ring = smoothstep(0.55, 1.0, 0.5 + 0.5 * sin(vAlong * 5.0 - uTime * 40.0));
-    float soft = pow(vFacing, 1.6);
+    // Belt and braces against NaN (see the vertex shader): a safe pow base and a clamped alpha.
+    float soft = pow(clamp(vFacing, 1e-4, 1.0), 1.6);
     float start = smoothstep(0.0, 0.05, vT);
-    float a = mix(1.0, 0.25 + 0.75 * ring, uRings) * soft * start * uAlpha;
+    float a = clamp(mix(1.0, 0.25 + 0.75 * ring, uRings) * soft * start * uAlpha, 0.0, 1.0);
     gl_FragColor = vec4(uColor, a);
     #include <colorspace_fragment>
   }

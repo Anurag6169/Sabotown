@@ -27,15 +27,17 @@ import { debugView } from './debug/testHook';
 function InputBinder() {
   const gl = useThree((s) => s.gl);
   const camera = useThree((s) => s.camera);
+  const scene = useThree((s) => s.scene);
   useEffect(() => {
     debugView.renderer = gl;
     debugView.camera = camera;
+    debugView.scene = scene;
     return attachInput(
       gl.domElement,
       (locked) => useGame.getState().set({ locked }),
       () => useGame.getState().phase === 'fight',
     );
-  }, [gl, camera]);
+  }, [gl, camera, scene]);
   return null;
 }
 

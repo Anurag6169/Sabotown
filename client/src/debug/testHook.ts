@@ -22,6 +22,7 @@ export const debugView = {
   player: { x: 0, y: 0, z: 0, grounded: false },
   renderer: null as THREE.WebGLRenderer | null,
   camera: null as THREE.Camera | null,
+  scene: null as THREE.Scene | null,
 };
 
 export interface SabotownTestState {
@@ -120,6 +121,7 @@ declare global {
 
 export function installTestHook(): void {
   if (!import.meta.env.DEV) return;
+  (window as unknown as { __sabotownView: typeof debugView }).__sabotownView = debugView;
   window.__sabotown = {
     getState: () => {
       const g = useGame.getState();
