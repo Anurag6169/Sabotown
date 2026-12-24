@@ -6,7 +6,8 @@ import * as config from '../config';
 import { Lighting } from '../scene/Lighting';
 import { Toon } from '../scene/toon';
 import { GROUND } from '../scene/palette';
-import { AvatarBody, useAvatarParts } from '../entities/player/Avatars';
+import { AvatarBody, kickDust, useAvatarParts } from '../entities/player/Avatars';
+import { Dust } from '../entities/Dust';
 import { applyGlow, collectGlow, poseAvatar } from '../entities/player/pose';
 
 // Dev-only pose lab (http://localhost:5173/?lab): a row of characters holding weapons, posed by
@@ -17,6 +18,7 @@ import { applyGlow, collectGlow, poseAvatar } from '../entities/player/pose';
 //   chars=pidge,hoss,lumpy | all     characters (ids), default a mixed six
 //   weapon=own | blaster | bajra …   own = each character's signature (else the Blaster)
 //   aim=1  run=1  air=1  slide=1     pose toggles
+//   speed=7  dir=0                   run speed (m/s) and direction (rad off facing, + right)
 //   pitch=0.3                        aim pitch, rad
 //   angle=0.8                        turn everyone, rad (0 = facing the camera)
 //   view=front | shoulder | side     camera (shoulder: the third-person camera behind `focus`)
@@ -24,9 +26,9 @@ import { applyGlow, collectGlow, poseAvatar } from '../entities/player/pose';
 //   fire=0.08                        throw/shoot once, then freeze this long after it
 //   reload=0.5                       start a reload, then freeze this long into it
 //   hat=crown face=shades outfit=cape
-// Keys: F fire (hold for auto), R reload, A aim, W run, J air, C slide, H hit, Z zap,
+// Keys: F fire (hold for auto), R reload, A aim, W run, J air, Space jump (twice: double), C slide, H hit, Z zap,
 // ↑/↓ pitch, ←/→ angle, V view, P freeze, N step 1/60 s, S slow motion.
-// window.__lab: { set(partial), fire(), reload(), hit(), freeze(on), step(seconds), state }.
+// window.__lab: { set(partial), fire(), reload(), jump(), hit(), freeze(on), step(seconds), state }.
 
 const params = new URLSearchParams(location.search);
 const num = (k: string, d: number) => (params.has(k) ? Number(params.get(k)) : d);
@@ -46,6 +48,12 @@ const lab = {
   run: flag('run'),
   air: flag('air'),
   slide: flag('slide'),
+  speed: num('speed', 7),
+  dir: num('dir', 0),
+  /** A scripted jump: height above the ground (m) and vertical speed (m/s); jumping when > 0. */
+  jumpY: 0,
+  vy: 0,
+  jumps: 0,
   pitch: num('pitch', 0),
   angle: num('angle', 0),
   view: params.get('view') ?? 'front',
@@ -68,6 +76,17 @@ function fire() {
   lab.fireCount++;
   lab.fireAt = lab.t;
   spawnMarkers();
+}
+/** Jump (or double jump in the air), with the game's jump speeds and gravity. */
+function jump() {
+  if (lab.jumpY <= 0) {
+    lab.jumpY = 1e-3;
+    lab.vy = 6.9;
+    lab.jumps = 1;
+  } else if (lab.jumps === 1) {
+    lab.vy = 6.6;
+    lab.jumps = 2;
+  }
 }
 function reload() {
   lab.reloadStart = lab.t; // each character reloads for its own weapon's reload time
@@ -135,6 +154,14 @@ function Director() {
       }
     }
     lab.t += dt;
+    if (lab.jumpY > 0) {
+      lab.vy -= 20 * dt;
+      lab.jumpY += lab.vy * dt;
+      if (lab.jumpY <= 0) {
+        lab.jumpY = 0;
+        lab.jumps = 0;
+      }
+    }
     if (lab.frames === 40) {
       // Scripted by the URL: one throw (or a reload), then freeze that long after it.
       if (params.has('fire')) {
@@ -215,17 +242,21 @@ function LabAvatar({ character, index, look }: { character: CharacterId; index: 
     if (!parts) return;
     const n = initialChars.length;
     parts.root.visible = true;
-    parts.root.position.set((index - (n - 1) / 2) * SPACING, 0, 0);
+    parts.root.position.set((index - (n - 1) / 2) * SPACING, lab.jumpY, 0);
     // Facing the front camera at angle 0 (characters face -Z, the camera sits at -Z).
     parts.root.rotation.y = lab.angle + (lab.view === 'shoulder' ? Math.PI : 0);
     const inp = a.poseInput;
     const dt = lab.frozen && lab.pendingStep <= 0 ? 0 : Math.min(delta, 0.1) * (lab.slow ? 0.2 : 1);
     inp.t = lab.t;
     inp.dt = lab.pendingStep > 0 ? Math.min(1 / 60, dt) : dt;
-    inp.speed = lab.run || lab.slide ? 7 : 0;
-    inp.forward = inp.speed;
-    inp.mode = lab.air ? MoveMode.AIR : lab.slide ? MoveMode.SLIDE : MoveMode.GROUND;
-    inp.grounded = !lab.air;
+    const airborne = lab.air || lab.jumpY > 0;
+    inp.speed = lab.run || lab.slide ? (lab.slide ? Math.max(lab.speed, 10) : lab.speed) : 0;
+    inp.forward = inp.speed * Math.cos(lab.dir);
+    inp.right = inp.speed * Math.sin(lab.dir);
+    inp.vy = lab.jumpY > 0 ? lab.vy : 0;
+    inp.yaw = parts.root.rotation.y;
+    inp.mode = airborne ? MoveMode.AIR : lab.slide ? MoveMode.SLIDE : MoveMode.GROUND;
+    inp.grounded = !airborne;
     inp.wallSide = 0;
     inp.pitch = lab.pitch;
     inp.weapon = weapon;
@@ -241,6 +272,7 @@ function LabAvatar({ character, index, look }: { character: CharacterId; index: 
     inp.zapped = lab.zapped;
     inp.hat = look.hat;
     poseAvatar(parts, a.state, inp, key);
+    kickDust(a.state.loco, parts.root.position, 0, lab.slide ? -inp.speed : 0, inp.dt, a.dustAcc);
     applyGlow(a.state, a.glow, lab.t, lab.zapped);
     tips[index] = { tip: a.state.tipWorld, yaw: parts.root.rotation.y, weapon };
     states[index] = { character, state: a.state };
@@ -293,6 +325,9 @@ export function Lab() {
           break;
         case 'KeyR':
           reload();
+          break;
+        case 'Space':
+          jump();
           break;
         case 'KeyA':
           lab.aiming = !lab.aiming;
@@ -350,6 +385,7 @@ export function Lab() {
       },
       fire,
       reload,
+      jump,
       hit: () => void lab.hits++,
       freeze: (on: boolean) => void (lab.frozen = on),
       step: (s: number) => void (lab.pendingStep = s),
@@ -387,6 +423,7 @@ export function Lab() {
           <LabAvatar key={`${c}-${i}-${weaponKey}`} character={c} index={i} look={look} />
         ))}
         <Markers />
+        <Dust />
       </Canvas>
       <Panel chars={initialChars} />
     </>

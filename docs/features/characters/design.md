@@ -42,7 +42,7 @@ Silly playable characters and hats, picked in the lobby. They are pure looks: ev
 3. Players pick in the lobby's dressing room: a preview of themselves on a little lit stage, rocking side to side; arrows beside it step through the characters; tabs for Character, Hat, Face and Outfit; a *Surprise me* button picks a random look. Everyone sees everyone's pick. The whole look is remembered for next time.
 4. New players start as a different character per join slot, with no hat.
 5. Characters can be changed in any phase; it never changes the hitbox. Eight characters come with a **signature weapon** only they can use, equipped when they're chosen ([weapons](../weapons/design.md) rule 5).
-6. **Animation** is procedural from movement: run cycle and bob from speed, lean into a sprint, tuck legs and flail arms in the air, lean back on slides, tilt off the wall on wall-runs, squash on landing, white flash when hit. The gun arm reaches from the shoulder to the aim with the weapon in the character's own fist, swinging out so it never clips the body or head; firing, reloading and aiming have per-weapon motions ([weapons](../weapons/design.md) rules 7–8).
+6. **Animation** is procedural from movement (`entities/player/locomotion.ts`): a gait driven by distance travelled (stride grows with speed, so feet don't skate) blending idle → walk → run, with legs that lift into the body as they swing, a bob twice a stride, a sway over the standing leg and a counter-twisting chest; legs turn toward the direction of travel, so strafing steps sideways and backpedalling steps back; the body leans with acceleration and banks into turns on springs that overshoot and settle; idle breathing. In the air: a stretch at takeoff, knees up rising, legs reaching down and arms up falling, a bicycle kick on the double jump, and a landing squash scaled by the fall. Slides drop and lean back with the lead leg out front, the other folded, the free hand dragging the ground and the head held level, leaving a dust trail; hard landings kick up dust too. Wall-runs tilt off the wall with the free hand on it. White flash when hit. The gun arm reaches from the shoulder to the aim with the weapon in the character's own fist, swinging out so it never clips the body or head; firing, reloading and aiming have per-weapon motions ([weapons](../weapons/design.md) rules 7–8).
 7. **Posed arms:** Hoss and Purrcival hold their left arm in a fixed pose, so the phone and the sword stay where the photos have them; Lumpy's left hand rests on its belly and its right arm holds the gun.
 8. **Quirks:** tails wag (faster at a run), Dumpling's belly breathes, Mitts's ears hop off and flip when it's hit. In the lobby preview the ears pop every few seconds to show off.
 
@@ -50,6 +50,11 @@ Silly playable characters and hats, picked in the lobby. They are pure looks: ev
 | Name | Value | Unit | What to watch in playtests |
 |---|---|---|---|
 | Characters | 18 | — | can you tell who's who across the arena? |
+| Stride | 1.4 m + 0.2 m per m/s, per two steps | m | feet skating at sprint speed? |
+| Leg swing / lift | 0.45 rad, 5 cm walking; 1.0 rad, 13 cm running | — | — |
+| Lean | 0.14 rad at a run, +0.018 rad per m/s² of acceleration; bank 0.012 rad per (rad/s × m/s) | — | does the bank hide the crosshair? |
+| Slide | lean back 0.5 rad, drop 30 cm | — | — |
+| Landing squash | 4 % + 1.8 % per m/s of fall, at most 30 % | — | — |
 | Hats | 10 | — | — |
 | Face pieces | 6 | — | — |
 | Outfits | 7 | — | does a cape or floatie make anyone harder to read? |

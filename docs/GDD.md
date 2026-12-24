@@ -1,6 +1,6 @@
 # Sabotown — Game Design Document
 
-**Version:** 0.21 · **Updated:** 2026-12-24 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log) · [Architecture](ARCHITECTURE.md)
+**Version:** 0.22 · **Updated:** 2026-12-24 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log) · [Architecture](ARCHITECTURE.md)
 
 ## Summary
 A browser 3D party shooter for 2–4 friends. Every round each player grabs an item from a crate, places it in the arena, then everyone fights in the arena they just booby-trapped. Traps stay for the whole match, so the arena gets more ridiculous every round. First to 15 points wins; most points come from kills, and the best ones come from your own trap.
@@ -86,6 +86,7 @@ pick an item → place it → fight through everyone's traps → score → arena
   - *Bundle size:* Rapier 0.21's compat build inlines its WASM; the client bundle is 5.9 MB (2.1 MB gzipped).
 
 ## Change log
+**0.22 (2026-12-24):** [characters](features/characters/design.md) and [weapons](features/weapons/design.md): natural movement animation (speed-matched gait, legs that turn to strafe, lean and bank on springs, takeoff stretch, fall-scaled landings, double-jump kick, a proper slide with dust), throws that follow through with a swoosh, and two-handed gun reloads.
 **0.21 (2026-12-24):** [art direction](features/art/design.md) step 7, the last: one colour grade, warm highlights, cool lifted shadows, a soft S-curve and richer colour, the same on High and Low (D-017 updated).
 **0.20 (2026-12-24):** [art direction](features/art/design.md) step 6: cel effects, a landmine fireball, smoke that breaks up, star muzzle flashes, shard bursts; Low graphics drops the costly extras so software rendering stays quick (D-017 updated).
 **0.19 (2026-12-24):** [art direction](features/art/design.md) step 5: sky and atmosphere, cel-shaded clouds with silver linings, painted cirrus, haze that warms toward the sun, mist in the valleys (D-017 updated).

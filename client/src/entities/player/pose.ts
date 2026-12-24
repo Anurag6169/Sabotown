@@ -3,6 +3,8 @@ import { MoveMode, weaponOf } from '@sabotown/shared';
 import type { Rig } from './parts';
 import { animateExtras } from './extras';
 import { holdOf, type ArmPose, type HoldSpec, type V3 } from './holds';
+import { createLocoState, stepLocomotion, type Leg, type LocoState } from './locomotion';
+import { poseSmear, SMEAR } from './smear';
 
 // Procedural posing for every avatar (docs/features/characters/design.md rule 6), shared by the
 // in-game avatars (Avatars.tsx) and the dev pose lab (debug/Lab.tsx): both feed `poseAvatar` a
@@ -29,6 +31,12 @@ export interface PoseInput {
   speed: number;
   /** Speed along facing, m/s: negative when backpedalling. */
   forward: number;
+  /** Speed to the right of facing, m/s (strafing). */
+  right: number;
+  /** Vertical speed, m/s (+ up). */
+  vy: number;
+  /** Facing, rad (turn rate drives the bank into turns). */
+  yaw: number;
   mode: number;
   grounded: boolean;
   /** Which side a wall-run wall is on (-1 left … 1 right), 0 off walls. */
@@ -52,6 +60,9 @@ export const createPoseInput = (): PoseInput => ({
   dt: 0,
   speed: 0,
   forward: 0,
+  right: 0,
+  vy: 0,
+  yaw: 0,
   mode: MoveMode.GROUND,
   grounded: true,
   wallSide: 0,
@@ -81,6 +92,8 @@ export interface PoseParts {
   squash: THREE.Group | null;
   /** A glow at the tip: muzzle flash, phone flash, zap glow. */
   flash: THREE.Mesh | null;
+  /** The swoosh drawn along a throw's wind-up (smear.ts), a child of root. */
+  smear?: THREE.Mesh | null;
 }
 
 interface Spring {
@@ -126,13 +139,10 @@ const CHANNELS = [
 type Channel = (typeof CHANNELS)[number];
 
 export interface PoseState {
-  stride: number;
-  lean: number;
+  /** Body, legs and head from movement (locomotion.ts). */
+  loco: LocoState;
+  /** Lean into a wall-run wall. */
   roll: number;
-  drop: number;
-  tuck: number;
-  squash: number;
-  wasGrounded: boolean;
   hits: number;
   flashUntil: number;
   hitAt: number;
@@ -146,6 +156,11 @@ export interface PoseState {
   /** Weapon of the latest throw. */
   firedWeapon: string;
   wasReloading: boolean;
+  /** Reload progress last frame (0..1): crossing a beat (mag in, slide racked) jolts the gun. */
+  lastReloadU: number;
+  /** The Blaster's magazine (held.tsx, name "mag"), found in the held item. */
+  mag: THREE.Object3D | null;
+  magWeapon: string;
   reloadStart: number;
   reloadEnd: number;
   /** 0 → 1 while scoping in. */
@@ -173,13 +188,8 @@ export function createPoseState(): PoseState {
   ch.hPitch.w = 20;
   ch.lElev.w = 18;
   return {
-    stride: 0,
-    lean: 0,
+    loco: createLocoState(),
     roll: 0,
-    drop: 0,
-    tuck: 0,
-    squash: 1,
-    wasGrounded: true,
     hits: -1,
     flashUntil: 0,
     hitAt: -10,
@@ -189,6 +199,9 @@ export function createPoseState(): PoseState {
     fired: false,
     firedWeapon: '',
     wasReloading: false,
+    lastReloadU: 0,
+    mag: null,
+    magWeapon: '',
     reloadStart: -10,
     reloadEnd: -10,
     aimBlend: 0,
@@ -261,11 +274,11 @@ interface Calib {
 }
 
 /** Rest transforms of joints, captured the first time they're seen (before any posing). */
-const rests = new WeakMap<THREE.Object3D, { q: THREE.Quaternion; s: THREE.Vector3; r: THREE.Euler }>();
+const rests = new WeakMap<THREE.Object3D, { q: THREE.Quaternion; s: THREE.Vector3; r: THREE.Euler; p: THREE.Vector3 }>();
 function restOf(o: THREE.Object3D) {
   let r = rests.get(o);
   if (!r) {
-    r = { q: o.quaternion.clone(), s: o.scale.clone(), r: o.rotation.clone() };
+    r = { q: o.quaternion.clone(), s: o.scale.clone(), r: o.rotation.clone(), p: o.position.clone() };
     rests.set(o, r);
   }
   return r;
@@ -406,6 +419,7 @@ function calibrate(parts: PoseParts, key: string): Calib {
     const r = restOf(o);
     o.quaternion.copy(r.q);
     o.scale.copy(r.s);
+    o.position.copy(r.p);
   };
   for (const j of [rig.armR, rig.armL, rig.head, rig.legL, rig.legR, rig.held, rig.pop, rig.handR]) resetJoint(j.current);
   const head = rig.head.current;
@@ -651,41 +665,54 @@ function kick(st: PoseState, weapon: string, posedL: boolean, builtIn: boolean):
     case 'rayGun':
       c.reach.v -= 0.6;
       break;
+    // Throws leave on the click, so each pose starts at the release and follows through (the
+    // wind-up is drawn by the smear, smear.ts): the arm carries on down and across, the chest
+    // turns through, the body steps into it and settles.
     case 'lollipop':
       // Flicked forward like flinging water off it.
-      c.iPitch.x += 0.8;
-      c.iPitch.v -= 24;
-      c.elev.x += 0.35;
-      c.elev.v -= 9;
-      c.twist.v -= 3.5;
+      c.iPitch.x += 0.35;
+      c.iPitch.v -= 16;
+      c.elev.x += 0.2;
+      c.elev.v -= 7;
+      c.twist.x += 0.3;
+      c.twist.v -= 2;
+      c.reach.x = 1.3;
+      c.lean.x -= 0.15;
+      c.lean.v -= 1.5;
       c.hPitch.v -= 1.5;
-      c.stretch.v += 0.8;
+      c.stretch.v += 0.6;
       break;
     case 'bajra':
-      // A side-arm scatter: from out wide, sweeping across the front, the palm tipping out.
-      c.splay.x += 0.55;
-      c.splay.v -= 13;
-      c.elev.x += 0.25;
-      c.twist.x += 0.3;
-      c.twist.v -= 7;
-      c.iPitch.v -= 12;
-      c.iYaw.v += 8;
+      // A side-arm scatter: released in front, the arm sweeping on across, the palm tipping out.
+      c.splay.x -= 0.05;
+      c.splay.v -= 9;
+      c.elev.x += 0.15;
+      c.twist.x += 0.5;
+      c.twist.v -= 2;
+      c.reach.x = 1.35;
+      c.lean.x -= 0.18;
+      c.lean.v -= 1.5;
+      c.iPitch.v -= 10;
+      c.iYaw.v += 6;
       break;
     case 'sword':
-      // Overhand: wound up over the head, whipped forward and down.
+      // Overhand: released high in front, the arm whipping on down past the hip.
       if (posedL && builtIn) {
-        c.lElev.x = 2.4;
-        c.lElev.v = -30;
-        c.twist.x = -0.3;
-        c.twist.v = 7;
+        c.lElev.x = 0.9;
+        c.lElev.v = -18;
+        c.twist.x = -0.55;
+        c.twist.v = 2;
       } else {
-        c.elev.x += 2.2;
-        c.elev.v -= 28;
-        c.twist.x = 0.3;
-        c.twist.v = -7;
+        c.elev.x = Math.max(c.elev.x + 0.8, 0.45);
+        c.elev.v -= 16;
+        c.twist.x = 0.55;
+        c.twist.v = -2;
+        c.reach.x = 1.45;
       }
-      c.lean.v -= 2.5;
-      c.stretch.v += 1;
+      c.lean.x -= 0.28;
+      c.lean.v -= 2;
+      c.stretch.x += 0.08;
+      c.stretch.v -= 1.5;
       break;
     case 'snot':
       // A sneeze: head reared back, snapping forward, the whole body jolting.
@@ -698,23 +725,29 @@ function kick(st: PoseState, weapon: string, posedL: boolean, builtIn: boolean):
       c.elev.v += 3;
       break;
     case 'ears':
-      // The paw yanks the ears off the top of the head and hurls them.
-      c.elev.x = 2.3;
-      c.splay.x = -0.15;
-      c.elev.v = -30;
-      c.reach.x = 0.9;
-      c.twist.x = 0.35;
-      c.twist.v = -8;
+      // The paw yanked the ears off the top of the head and hurled them: released high, following
+      // through down, the head ducking after them.
+      c.elev.x = Math.max(c.elev.x + 0.9, 0.45);
+      c.splay.x = -0.1;
+      c.elev.v -= 16;
+      c.twist.x = 0.55;
+      c.twist.v = -2;
+      c.reach.x = 1.45;
+      c.lean.x -= 0.28;
+      c.lean.v -= 2;
       c.hPitch.v -= 4;
-      c.stretch.v += 0.6;
+      c.stretch.x += 0.08;
+      c.stretch.v -= 1.5;
       break;
     case 'syringe':
-      // A quick dart flick from the wrist.
-      c.iPitch.x += 0.7;
-      c.iPitch.v -= 22;
+      // A dart: the wrist snaps through, the arm pushing out after it.
+      c.iPitch.x += 0.3;
+      c.iPitch.v -= 16;
       c.elev.v -= 4;
-      c.reach.x -= 0.08;
-      c.reach.v += 2.5;
+      c.reach.x = 1.35;
+      c.twist.x += 0.25;
+      c.lean.x -= 0.12;
+      c.lean.v -= 1;
       break;
     case 'phone':
       if (posedL && builtIn) c.lElev.v += 7;
@@ -724,8 +757,8 @@ function kick(st: PoseState, weapon: string, posedL: boolean, builtIn: boolean):
       break;
     case 'cigarette':
       // A cool finger flick.
-      c.iPitch.x += 0.6;
-      c.iPitch.v -= 20;
+      c.iPitch.x += 0.3;
+      c.iPitch.v -= 15;
       c.iYaw.v += 6;
       c.elev.v += 2.5;
       c.hYaw.v -= 1.5;
@@ -742,6 +775,101 @@ const FLASH: Record<string, [string, number, number]> = {
   phone: ['#ffffff', 0.13, 0.12],
   lollipop: ['#bfe8ff', 0.08, 0.06],
 };
+
+// ------------------------------------------------------------------ two-handed reloads
+
+/**
+ * Where the free (left) hand goes during a gun's reload, by share of the reload: a point on the
+ * item (item space), the left hip (fetching a magazine, an egg, a cell), or 'rest' (its own pose).
+ * The hand moves between keys with an ease, so it reaches, pauses and moves on.
+ */
+type ReloadKey = readonly [u: number, at: V3 | 'hip' | 'rest'];
+const RELOAD_LEFT: Record<string, readonly ReloadKey[]> = {
+  // Magazine drops out; the hand fetches one from the hip, slaps it into the grip, racks the slide.
+  blaster: [
+    [0, 'rest'],
+    [0.12, 'rest'],
+    [0.3, 'hip'],
+    [0.4, 'hip'],
+    [0.56, [0, -0.3, 0.07]],
+    [0.66, [0, -0.17, 0.04]],
+    [0.72, [0, -0.17, 0.04]],
+    [0.8, [0.03, 0.21, -0.06]],
+    [0.87, [0.03, 0.21, 0.1]],
+    [1, 'rest'],
+  ],
+  // Two eggs from the hip, stuffed into the chicken's back.
+  chickenGun: [
+    [0, 'rest'],
+    [0.1, 'rest'],
+    [0.24, 'hip'],
+    [0.38, [0, 0.3, 0.02]],
+    [0.5, 'hip'],
+    [0.64, [0, 0.3, 0.02]],
+    [0.76, [0, 0.28, -0.06]],
+    [0.92, 'rest'],
+  ],
+  // The cell at the back twisted out, swapped at the hip, pushed back in.
+  rayGun: [
+    [0, 'rest'],
+    [0.1, 'rest'],
+    [0.22, [0, 0.14, 0.08]],
+    [0.32, [0, 0.14, 0.22]],
+    [0.46, 'hip'],
+    [0.56, 'hip'],
+    [0.7, [0, 0.14, 0.22]],
+    [0.78, [0, 0.14, 0.08]],
+    [0.92, 'rest'],
+  ],
+};
+/** Blaster reload beats (share of the reload): magazine drops, is in the hand, goes in, slide racked. */
+const MAG_DROP = 0.12;
+const MAG_IN_HAND = 0.4;
+const MAG_SEATED = 0.69;
+const SLIDE_RACK = 0.86;
+/** The magazine's axis in item space: down the grip, which is raked 0.22 rad. */
+const MAG_DOWN = new THREE.Vector3(0, -Math.cos(0.22), -Math.sin(0.22));
+
+const _ka = new THREE.Vector3();
+const _kb = new THREE.Vector3();
+/** Root-space target of the left hand at reload share `u` and its weight (0 when at rest). */
+function reloadHand(keys: readonly ReloadKey[], u: number, item: THREE.Matrix4, hip: THREE.Vector3, out: THREE.Vector3): number {
+  let k = 0;
+  while (k < keys.length - 2 && u >= keys[k + 1]![0]) k++;
+  const a = keys[k]!;
+  const b = keys[k + 1] ?? a;
+  const s = b === a ? 0 : smooth(a[0], b[0], u);
+  const at = (key: ReloadKey, v: THREE.Vector3) => {
+    if (key[1] === 'hip') v.copy(hip);
+    else if (key[1] !== 'rest') v.set(key[1][0], key[1][1], key[1][2]).applyMatrix4(item);
+    return key[1] !== 'rest';
+  };
+  const ha = at(a, _ka);
+  const hb = at(b, _kb);
+  if (!ha && !hb) return 0;
+  if (!ha) _ka.copy(_kb);
+  if (!hb) _kb.copy(_ka);
+  out.copy(_ka).lerp(_kb, s);
+  return (ha ? 1 - s : 0) + (hb ? s : 0);
+}
+
+const _toT = new THREE.Vector3();
+/** Elevation, splay and stretch that point arm `a` (side -1 left) at a root-space point. */
+function armTowards(a: ArmCal, body: THREE.Group, target: THREE.Vector3, twist: number, out: { e: number; s: number; str: number }) {
+  _toT.copy(target).sub(_v.copy(a.shoulder).applyMatrix4(body.matrix));
+  // Undo the twist so elevation/splay are in the body's frame.
+  _toT.applyAxisAngle(Y, -twist);
+  const d = _toT.length();
+  _toT.divideScalar(Math.max(1e-4, d));
+  out.s = Math.asin(THREE.MathUtils.clamp(-_toT.x, -1, 1));
+  out.e = Math.atan2(_toT.y, -_toT.z);
+  out.str = THREE.MathUtils.clamp(d / a.len, 0.8, 1.6);
+}
+const _armTo = { e: 0, s: 0, str: 1 };
+const _hip = new THREE.Vector3();
+const _tgt = new THREE.Vector3();
+const _magHand = new THREE.Vector3();
+const _inv = new THREE.Matrix4();
 
 // ------------------------------------------------------------------ the pose
 
@@ -776,12 +904,26 @@ function setJoint(o: THREE.Object3D | null, x: number, y: number, z: number) {
   o.rotation.set(r.x + x, r.y + y, r.z + z);
 }
 
+const _lq = new THREE.Quaternion();
+const Z = new THREE.Vector3(0, 0, 1);
+/** A leg from its locomotion pose: turned toward travel, swung, spread, lifted into the body. */
+function setLeg(o: THREE.Object3D | null, l: Leg) {
+  if (!o) return;
+  const r = restOf(o);
+  const side = r.p.x >= 0 ? 1 : -1;
+  _lq.setFromAxisAngle(Y, l.yaw);
+  o.quaternion.copy(r.q).multiply(_lq);
+  o.quaternion.multiply(_lq.setFromAxisAngle(X, l.swing));
+  o.quaternion.multiply(_lq.setFromAxisAngle(Z, l.spread * side));
+  o.position.set(r.p.x, r.p.y + l.lift, r.p.z);
+}
+
 /**
  * Poses one avatar for this frame. `lookKey` changes when the model or its gear changes (the
  * rig is measured again).
  */
 export function poseAvatar(parts: PoseParts, st: PoseState, inp: PoseInput, lookKey: string): void {
-  const { rig, body, root, holder, inner, flash } = parts;
+  const { rig, body, root, holder, inner, flash, smear } = parts;
   const dt = inp.dt;
   const t = inp.t;
   if (!st.calib || st.calib.key !== lookKey || st.calib.armR?.obj !== (rig.armR.current ?? undefined) || st.calib.headObj !== rig.head.current) {
@@ -813,23 +955,13 @@ export function poseAvatar(parts: PoseParts, st: PoseState, inp: PoseInput, look
   const reloadEnv = inp.reloading ? smooth(0, 0.15, reloadU) * (1 - smooth(0.85, 1, reloadU)) : 0;
   st.aimBlend = approach(st.aimBlend, inp.aiming ? 1 : 0, 14, dt);
 
-  // ---- movement
-  if (inp.grounded && !st.wasGrounded) st.squash = 0.78;
-  st.wasGrounded = inp.grounded;
-  st.squash = approach(st.squash, 1, 12, dt);
+  // ---- movement (locomotion.ts): body, legs, head
+  const lo = st.loco;
+  stepLocomotion(lo, inp);
   const sliding = inp.mode === MoveMode.SLIDE;
-  const wallrun = inp.mode === MoveMode.WALLRUN;
   const air = inp.mode === MoveMode.AIR;
-  const running = (inp.grounded && !sliding) || wallrun;
-  st.stride += dt * (running ? Math.min(inp.speed, 12) * 1.5 * (inp.forward < -0.5 ? -1 : 1) : 0);
-  const swing = running ? Math.min(1, inp.speed / 7) : 0;
   st.roll = approach(st.roll, -inp.wallSide * 0.55, 12, dt);
-  st.lean = approach(st.lean, sliding ? 0.95 : running ? Math.min(0.25, inp.speed * 0.02) * Math.sign(inp.forward || 1) * -1 : 0, 10, dt);
-  st.drop = approach(st.drop, sliding ? 0.38 : 0, 14, dt);
-  st.tuck = approach(st.tuck, air ? 1 : 0, 10, dt);
-  const bob = running ? Math.abs(Math.sin(st.stride)) * 0.06 * swing : 0;
-  const s = Math.sin(st.stride);
-  const legSwing = s * 0.9 * swing;
+  const tuck = lo.air;
 
   // ---- targets for the springs: hold ↔ aim, plus reload motions
   const pose = lerpPose(spec.hold, spec.aim, st.aimBlend, _pose);
@@ -853,20 +985,34 @@ export function poseAvatar(parts: PoseParts, st: PoseState, inp: PoseInput, look
     const e = reloadEnv;
     switch (inp.weapon) {
       case 'blaster':
-        // A cartoon revolver twirl round the trigger finger.
-        twirl = Math.PI * 4 * smooth(0.15, 0.8, reloadU);
-        elevT += 0.35 * e;
+        // Two hands (RELOAD_LEFT): canted in and tipped up so the magazine drops, held close
+        // and looked at while the left hand fetches another, slaps it in and racks the slide.
+        elevT += 0.1 * e;
+        splayT -= 0.1 * e;
+        iPitchT += 0.4 * e;
+        iRollAdd = -0.6 * e;
+        reachT -= 0.22 * e;
+        twistT += 0.25 * e;
+        hPitchT -= 0.3 * e;
+        hYawT += 0.15 * e;
         break;
       case 'chickenGun':
-        // Stuffing the chicken: pointed up, squeezed and shaken.
-        iPitchT += 0.9 * e;
-        elevT += 0.3 * e;
-        squashAdd = Math.sin(reloadU * Math.PI * 10) * 0.18 * e;
+        // Stuffing the chicken: tipped up, held close, squeezed as each egg goes in.
+        iPitchT += 0.7 * e;
+        elevT += 0.2 * e;
+        reachT -= 0.18 * e;
+        twistT += 0.2 * e;
+        hPitchT -= 0.2 * e;
+        squashAdd = Math.sin(reloadU * Math.PI * 10) * 0.1 * e;
         break;
       case 'rayGun':
-        iPitchT += 0.8 * e;
-        elevT += 0.25 * e;
-        glowPulse = (0.5 + 0.5 * Math.sin(reloadU * 40)) * e;
+        // Held up close while the left hand swaps the cell at the back.
+        iPitchT += 0.5 * e;
+        elevT += 0.2 * e;
+        reachT -= 0.18 * e;
+        twistT += 0.25 * e;
+        hPitchT -= 0.2 * e;
+        glowPulse = (0.5 + 0.5 * Math.sin(reloadU * 40)) * e * smooth(0.7, 0.8, reloadU);
         break;
       case 'lollipop':
         // A lick: up to the mouth, head tilting in.
@@ -921,7 +1067,7 @@ export function poseAvatar(parts: PoseParts, st: PoseState, inp: PoseInput, look
     }
   }
   // Air: the gun arm lifts a little; the free arm flails (below).
-  elevT += st.tuck * (inHand ? 0.25 : 0);
+  elevT += tuck * (inHand ? 0.2 : 0) + (inHand ? 0.05 * lo.armSwing : 0);
   ch.elev.to = elevT;
   ch.splay.to = splayT;
   ch.reach.to = reachT;
@@ -936,6 +1082,26 @@ export function poseAvatar(parts: PoseParts, st: PoseState, inp: PoseInput, look
   ch.iSquash.to = 0;
   ch.lElev.to = lElevT;
   ch.lRoll.to = 0;
+  // Reload beats jolt the gun: the magazine seated, the slide racked, an egg stuffed in.
+  if (inp.reloading) {
+    const crossed = (beat: number) => st.lastReloadU < beat && reloadU >= beat;
+    if (inp.weapon === 'blaster') {
+      if (crossed(MAG_SEATED)) {
+        ch.iPitch.v += 7;
+        ch.elev.v += 2;
+      }
+      if (crossed(SLIDE_RACK)) {
+        ch.reach.v -= 2.5;
+        ch.iPitch.v -= 5;
+      }
+    } else if (inp.weapon === 'chickenGun' && (crossed(0.38) || crossed(0.64))) {
+      ch.iSquash.x = -0.35;
+      ch.iPitch.v += 4;
+    } else if (inp.weapon === 'rayGun' && crossed(0.78)) {
+      ch.iPitch.v += 5;
+    }
+  }
+  st.lastReloadU = inp.reloading ? reloadU : 0;
   // The ray gun buzzes while its beam keeps ticking.
   const beaming = inp.weapon === 'rayGun' && since < 0.15;
   if (beaming) ch.reach.to -= 0.06;
@@ -946,22 +1112,17 @@ export function poseAvatar(parts: PoseParts, st: PoseState, inp: PoseInput, look
   const jit = (amount: number) => (jitterOn ? (Math.random() - 0.5) * 2 * amount : 0);
   const buzz = (amount: number) => (beaming ? (Math.random() - 0.5) * 2 * amount : 0);
   const twist = ch.twist.x;
-  body.position.set(jit(ZAP_JITTER), bob - st.drop + jit(ZAP_JITTER), jit(ZAP_JITTER));
-  body.rotation.set(st.lean + ch.lean.x + jit(ZAP_TWITCH), twist + jit(ZAP_TWITCH), st.roll + jit(ZAP_TWITCH));
-  const sy = st.squash * (1 + ch.stretch.x);
+  body.position.set(jit(ZAP_JITTER), lo.bodyY + jit(ZAP_JITTER), jit(ZAP_JITTER));
+  body.rotation.set(lo.bodyLean + ch.lean.x + jit(ZAP_TWITCH), twist + lo.bodyTwist + jit(ZAP_TWITCH), st.roll + lo.bodyRoll + jit(ZAP_TWITCH));
+  const sy = lo.scaleY * (1 + ch.stretch.x);
   const sxz = 1 + (1 - sy) * 0.6;
   body.scale.set(sxz, sy, sxz);
   body.updateMatrix();
 
   // ---- legs and head
-  setJoint(rig.legL.current, legSwing - st.tuck * 0.9, 0, 0);
-  setJoint(rig.legR.current, -legSwing + st.tuck * 0.4, 0, 0);
-  setJoint(
-    rig.head.current,
-    -(st.lean + ch.lean.x) * 0.5 + (running ? Math.sin(st.stride * 2) * 0.04 * swing : 0) + inp.pitch * 0.3 + ch.hPitch.x + hPitchAdd,
-    -twist * 0.6 + ch.hYaw.x + hYawAdd,
-    0,
-  );
+  setLeg(rig.legL.current, lo.legL);
+  setLeg(rig.legR.current, lo.legR);
+  setJoint(rig.head.current, lo.headPitch - ch.lean.x * 0.5 + inp.pitch * 0.3 + ch.hPitch.x + hPitchAdd, -twist * 0.6 + lo.headYaw + ch.hYaw.x + hYawAdd, 0);
   rig.head.current?.updateMatrix();
   if (rig.spin.current) {
     if (inp.hat === 'propeller') rig.spin.current.rotation.y += dt * (6 + inp.speed * 2 + (air ? 25 : 0));
@@ -981,8 +1142,8 @@ export function poseAvatar(parts: PoseParts, st: PoseState, inp: PoseInput, look
     if (!inHand) {
       // A free arm swings opposite the left one and flails in the air; throws take it over.
       const free = 1 - Math.min(1, Math.max(st.aimBlend * 2, since < 0.45 ? 1 - since / 0.45 : 0, reloadEnv));
-      elev += (legSwing * 0.8 + st.tuck * 1.6) * free;
-      splay += (st.tuck * 0.5 + (sliding ? 0.6 : 0)) * free;
+      elev += (lo.armSwing * 0.8 + lo.armPump * 0.5 + lo.armUp * 1.6) * free;
+      splay += (lo.armUp * 0.5 + lo.slide * 0.6) * free;
     }
     const minStretch = inHand ? spec.minReach / ar.len : 0;
     const stretch = Math.max(ch.reach.x, Math.min(1.6, minStretch * ch.reach.x));
@@ -991,7 +1152,7 @@ export function poseAvatar(parts: PoseParts, st: PoseState, inp: PoseInput, look
     solveArm(c, ar, body, elev, splay, stretch, twist, 1, inHand ? _probe : null, _hR);
   } else {
     // No right arm: the item floats where a hand would be.
-    _hR.set(0.48, -0.12 + bob - st.drop, -0.3);
+    _hR.set(0.48, -0.12 + lo.bodyY, -0.3);
   }
 
   // ---- the item at the hand
@@ -1041,14 +1202,18 @@ export function poseAvatar(parts: PoseParts, st: PoseState, inp: PoseInput, look
   if (al) {
     if (c.posedL) {
       // Holding the phone or sword in place: a small sway, plus throws and flashes.
-      const sway = Math.sin(st.stride) * 0.06 * swing;
-      setJoint(al.obj, ch.lElev.x + sway - st.tuck * 0.2, 0, ch.lRoll.x);
+      const sway = lo.armSwing * 0.07;
+      setJoint(al.obj, ch.lElev.x + sway - tuck * 0.2, 0, ch.lRoll.x);
     } else {
       // Free: swings with the stride, flails in the air; while aiming it points at the target or
       // holds the gun's front.
-      let elev = -Math.PI / 2 + 0.05 - legSwing * 0.8 + st.tuck * 1.9;
-      let splay = 0.1 + st.tuck * 0.5 + (sliding ? 0.8 : 0);
-      let stretch = 1;
+      // Slide: the hand drags the ground behind. Wall-run: it touches the wall on the left.
+      const wallK = Math.max(0, -inp.wallSide);
+      let elev = -Math.PI / 2 + 0.05 - lo.armSwing * 0.8 + lo.armPump * 0.5 + lo.armUp * 1.9 - 0.5 * lo.slide;
+      let splay = 0.1 + lo.armUp * 0.5 + 0.55 * lo.slide;
+      elev += (0.2 - elev) * wallK;
+      splay += (1.3 - splay) * wallK;
+      let stretch = 1 + 0.3 * lo.slide;
       const aimK = st.aimBlend;
       if (aimK > 0.01 && spec.aimOff !== 'free') {
         let ae = inp.pitch + 0.1;
@@ -1056,23 +1221,58 @@ export function poseAvatar(parts: PoseParts, st: PoseState, inp: PoseInput, look
         let astr = 1;
         if (spec.aimOff === 'support' && spec.support && inHand) {
           _sup.set(spec.support[0], spec.support[1], spec.support[2]).applyMatrix4(holder ? holder.matrix : _m.identity());
-          const sh = _v.copy(al.shoulder).applyMatrix4(body.matrix);
-          _sup.sub(sh);
-          // Undo the twist so elevation/splay are in the body's frame.
-          _sup.applyAxisAngle(Y, -twist);
-          const d = _sup.length();
-          _sup.divideScalar(Math.max(1e-4, d));
-          as = Math.asin(THREE.MathUtils.clamp(-_sup.x, -1, 1));
-          ae = Math.atan2(_sup.y, -_sup.z);
-          astr = THREE.MathUtils.clamp(d / al.len, 0.8, 1.5);
+          armTowards(al, body, _sup, twist, _armTo);
+          as = _armTo.s;
+          ae = _armTo.e;
+          astr = Math.min(1.5, _armTo.str);
         }
         elev = elev + (ae - elev) * aimK;
         splay = splay + (as - splay) * aimK;
         stretch = 1 + (astr - 1) * aimK;
       }
+      // Gun reloads: the left hand does the work (RELOAD_LEFT).
+      const keys = RELOAD_LEFT[inp.weapon];
+      if (keys && inp.reloading && inHand && holder) {
+        _hip.copy(al.shoulder).applyMatrix4(body.matrix);
+        _hip.x -= 0.06;
+        _hip.y -= 0.5;
+        _hip.z += 0.04;
+        const w = reloadHand(keys, reloadU, holder.matrix, _hip, _tgt);
+        if (w > 0.01) {
+          armTowards(al, body, _tgt, twist, _armTo);
+          elev += (_armTo.e - elev) * w;
+          splay += (_armTo.s - splay) * w;
+          stretch += (_armTo.str - stretch) * w;
+        }
+      }
       // Throws: the off arm swings back for balance.
       if (since < 0.4 && spec.aimOff === 'point') elev -= Math.sin((since / 0.4) * Math.PI) * 0.6;
       solveArm(c, al, body, elev, splay, stretch, twist, -1, null, _hL);
+    }
+  }
+
+  // ---- the Blaster's magazine: drops out, rides in the left hand, slides back into the grip
+  if (st.magWeapon !== inp.weapon || (st.mag && !isUnder(st.mag, holder, root))) {
+    st.mag = (inp.weapon === 'blaster' && holder?.getObjectByName('mag')) || null;
+    st.magWeapon = inp.weapon;
+  }
+  const mag = st.mag;
+  if (mag && holder) {
+    mag.visible = true;
+    mag.position.set(0, 0, 0);
+    if (inp.reloading && reloadU >= MAG_DROP && reloadU < MAG_SEATED) {
+      if (reloadU < MAG_IN_HAND) {
+        // Falling out under gravity (in the gun's frame: good enough for a quarter second).
+        const ft = (reloadU - MAG_DROP) * weapon.reloadS;
+        const fall = 0.25 * ft + 6 * ft * ft;
+        mag.position.copy(MAG_DOWN).multiplyScalar(fall);
+        mag.visible = fall < 0.7;
+      } else if (c.armL && !c.posedL) {
+        // In the left hand (its palm under the base plate), then pushed home.
+        _magHand.copy(_hL).applyMatrix4(_inv.copy(holder.matrix).invert());
+        _magHand.addScaledVector(MAG_DOWN, -0.1);
+        mag.position.copy(_magHand).multiplyScalar(1 - smooth(0.64, MAG_SEATED, reloadU));
+      }
     }
   }
 
@@ -1091,6 +1291,19 @@ export function poseAvatar(parts: PoseParts, st: PoseState, inp: PoseInput, look
   }
   root.updateMatrix();
   st.tipWorld.copy(tip).applyMatrix4(root.matrix);
+
+  // ---- throw smear: the wind-up's path, drawn just after the release
+  if (smear) {
+    const style = st.firedWeapon === inp.weapon ? SMEAR[inp.weapon] : undefined;
+    const left = builtIn && c.posedL;
+    const arm = left ? c.armL : c.armR;
+    if (style === 'flick' || !arm) {
+      poseSmear(smear, style, since, _hR, 0.22, twist, 1);
+    } else {
+      _sup.copy(arm.shoulder).applyMatrix4(body.matrix);
+      poseSmear(smear, style, since, _sup, Math.max(0.45, arm.len * 1.6), twist, left ? -1 : 1);
+    }
+  }
 
   // ---- tip flash
   if (flash) {

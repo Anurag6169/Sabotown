@@ -43,6 +43,18 @@ export function BlasterModel() {
         <boxGeometry args={[0.075, 0.19, 0.09]} />
         <Toon color="#7a4a2b" gloss={0.3} />
       </mesh>
+      {/* The magazine in the grip, its base plate showing: pose.ts drops it out on a reload and
+          the left hand slaps a new one in (named so pose.ts can find it). */}
+      <group name="mag" rotation={[0.22, 0, 0]}>
+        <mesh position={[0, -0.04, 0]}>
+          <boxGeometry args={[0.06, 0.14, 0.07]} />
+          <Toon color="#566074" gloss={0.8} />
+        </mesh>
+        <mesh position={[0, -0.105, 0]}>
+          <boxGeometry args={[0.085, 0.025, 0.1]} />
+          <Toon color="#2a2f3a" gloss={0.8} />
+        </mesh>
+      </group>
       <mesh position={[0, 0.02, -0.1]} rotation={[0, Math.PI / 2, 0]}>
         <torusGeometry args={[0.045, 0.01, 6, 12, Math.PI]} />
         <Toon color="#2a2f3a" gloss={0.8} />

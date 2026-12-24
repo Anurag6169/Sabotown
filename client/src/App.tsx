@@ -15,6 +15,7 @@ import { FightControls } from './entities/player/FightControls';
 import { Traps } from './entities/traps/Traps';
 import { Tracers } from './entities/Tracers';
 import { Projectiles } from './entities/Projectiles';
+import { Dust } from './entities/Dust';
 import { Beams } from './entities/Beams';
 import { AimArc } from './entities/AimArc';
 import { Hud } from './ui/Hud';
@@ -67,6 +68,7 @@ export function App() {
           <Placement />
           <Tracers />
           <Projectiles />
+          <Dust />
           <Beams />
           <AimArc />
         </Suspense>
