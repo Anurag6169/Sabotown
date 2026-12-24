@@ -8,7 +8,9 @@ import type { SabotownTestState } from '../client/src/debug/testHook';
 const getState = (page: Page): Promise<SabotownTestState> => page.evaluate(() => window.__sabotown!.getState());
 const waitFor = (page: Page, check: string, arg?: unknown, timeout = 8000) =>
   page.waitForFunction(new Function('arg', `const s = window.__sabotown.getState(); return ${check};`) as never, arg, { timeout });
-const phaseIs = (page: Page, phase: string, timeout = 8000) => waitFor(page, 's.phase === arg', phase, timeout);
+// Phase changes mount and unmount whole scenes (the lobby preview's own WebGL view closes): with two
+// software-rendered browsers on one CPU that alone can stall a page for several seconds.
+const phaseIs = (page: Page, phase: string, timeout = 15_000) => waitFor(page, 's.phase === arg', phase, timeout);
 
 /** Every page a test opened; closed after it so idle game pages don't eat later tests' frames. */
 const openContexts: BrowserContext[] = [];
@@ -60,7 +62,7 @@ async function startFight(host: Page, guest: Page, setup?: () => Promise<void>) 
   await host.evaluate(() => window.__sabotown!.skipPhase()); // place → fight
   await phaseIs(host, 'fight');
   await phaseIs(guest, 'fight');
-  for (const page of [host, guest]) await waitFor(page, 's.player.grounded && s.player.alive');
+  for (const page of [host, guest]) await waitFor(page, 's.player.grounded && s.player.alive', undefined, 15_000); // same stall as phaseIs
 }
 
 /** Clicks the canvas to take the mouse (fights only), as a player would. */
@@ -179,7 +181,7 @@ test('shots are decided by the server and hurt the friend', async ({ browser }) 
   await waitFor(guest, 's.player.hp < 100');
   const g = await getState(guest);
   expect(g.player.hp % 20).toBe(0); // body 20, head 40
-  expect((await getState(host)).player.ammo).toBeLessThan(12);
+  await waitFor(host, 's.player.ammo < 12'); // the server's ammo count reaches the shooter a moment later
   expect(errors).toEqual([]);
 });
 

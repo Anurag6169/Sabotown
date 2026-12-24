@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { tagGloss } from '../../scene/toon';
 
 // Painted surfaces for the toybox characters (models.tsx, gear.tsx): canvas textures drawn once
 // and cached, used as <Toon map=…>. Lathe-style UVs: u around (0.5 = front), v up, so a canvas's
@@ -40,6 +41,7 @@ export function paint(key: string, w: number, h: number, draw: Draw, repeat = tr
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  tagGloss(key, t);
   texs.set(key, t);
   return t;
 }

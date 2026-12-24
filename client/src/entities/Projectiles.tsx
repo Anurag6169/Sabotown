@@ -6,6 +6,7 @@ import { net } from '../net/connection';
 import { useGame, type ScreenFx } from '../stores/game';
 import { now } from '../systems/time';
 import { Toon } from '../scene/toon';
+import { celFxMaterial, puffGeometry } from '../scene/fx';
 import { heldTip, noteAim } from './player/heldTips';
 
 // Everything thrown or lobbed, drawn on the client (docs/features/weapons/design.md): eggs,
@@ -121,6 +122,17 @@ const chicks = fx(CHICK_POOL);
 const bursts = fx(BURST_POOL);
 const stuck = fx(STUCK_POOL);
 const smokes = fx(SMOKE_POOL);
+/** A smoke cloud's puffs: x, y, z, radius. */
+const SMOKE_PUFFS = [
+  [0, 0.3, 0, 0.7],
+  [0.6, 0.2, 0.2, 0.55],
+  [-0.5, 0.25, -0.3, 0.6],
+  [0.1, 0.8, -0.2, 0.5],
+  [-0.2, 0.15, 0.6, 0.5],
+  [0.3, 0.6, -0.6, 0.45],
+] as const;
+/** Cel smoke (scene/fx.tsx): pale lit tops, cool grey shade; it breaks up instead of fading. */
+const smokeFx = smokes.map(() => SMOKE_PUFFS.map((_, k) => celFxMaterial(k % 2 ? '#d9d9e0' : '#ececf0', '#9a9cab')));
 const cursor = new Map<unknown, number>();
 
 function take<T>(pool: T[]): T {
@@ -417,19 +429,19 @@ export function Projectiles() {
       if (inner) inner.rotation.x = wob;
       s.mesh.scale.setScalar(Math.min(1, (s.until - t) / 0.3));
     }
-    for (const c of smokes) {
-      if (!c.mesh) continue;
+    smokes.forEach((c, ci) => {
+      if (!c.mesh) return;
       c.mesh.visible = t < c.until;
-      if (!c.mesh.visible) continue;
-      // Billows out fast, drifts up, thins away.
+      if (!c.mesh.visible) return;
+      // Billows out fast, drifts up, breaks away puff by puff.
       const age = t - c.start;
       const k = Math.min(1, age / 0.5);
       c.mesh.scale.setScalar(0.3 + k * 0.9 + age * 0.06);
       c.mesh.position.y += dt * 0.15;
       c.mesh.rotation.y += dt * 0.3;
       const fade = Math.min(1, (c.until - t) / 1.5);
-      for (const m of c.tint) m.opacity = 0.75 * fade;
-    }
+      smokeFx[ci]!.forEach((m, k) => (m.uniforms.uProgress.value = THREE.MathUtils.clamp((1 - fade) * 1.25 - k * 0.04, 0, 1)));
+    });
   });
 
   return (
@@ -484,7 +496,8 @@ export function Projectiles() {
         <group key={`b${i}`} ref={(g) => void (b.mesh = g)} visible={false}>
           {[0, 1, 2, 3, 4, 5].map((k) => (
             <mesh key={k} position={[Math.cos(k * 1.05) * 0.3, Math.sin(k * 2.3) * 0.15, Math.sin(k * 1.05) * 0.3]}>
-              <sphereGeometry args={[k % 2 ? 0.07 : 0.1, 8, 6]} />
+              {/* Faceted shards: cel bursts are hard-edged, not round. */}
+              <octahedronGeometry args={[k % 2 ? 0.08 : 0.11, 0]} />
               <meshBasicMaterial ref={(m) => void (m && !b.tint.includes(m) && b.tint.push(m))} color="#ffb703" />
             </mesh>
           ))}
@@ -503,25 +516,8 @@ export function Projectiles() {
       ))}
       {smokes.map((c, i) => (
         <group key={`m${i}`} ref={(g) => void (c.mesh = g)} visible={false}>
-          {[
-            [0, 0.3, 0, 0.7],
-            [0.6, 0.2, 0.2, 0.55],
-            [-0.5, 0.25, -0.3, 0.6],
-            [0.1, 0.8, -0.2, 0.5],
-            [-0.2, 0.15, 0.6, 0.5],
-            [0.3, 0.6, -0.6, 0.45],
-          ].map(([px, py, pz, r], k) => (
-            <mesh key={k} position={[px!, py!, pz!]}>
-              <sphereGeometry args={[r!, 14, 10]} />
-              <meshStandardMaterial
-                ref={(m) => void (m && !c.tint.includes(m as never) && c.tint.push(m as never))}
-                color={k % 2 ? '#b8b8c0' : '#d4d4da'}
-                transparent
-                opacity={0.75}
-                depthWrite={false}
-                roughness={1}
-              />
-            </mesh>
+          {SMOKE_PUFFS.map(([px, py, pz, r], k) => (
+            <mesh key={k} position={[px, py, pz]} scale={r} geometry={puffGeometry} material={smokeFx[i]![k]} />
           ))}
         </group>
       ))}

@@ -1112,6 +1112,8 @@ export function poseAvatar(parts: PoseParts, st: PoseState, inp: PoseInput, look
     if (flash.visible) {
       flash.position.copy(tip);
       flash.scale.setScalar(size);
+      // A new angle every frame: the star's spikes flicker.
+      flash.rotation.set(Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28);
       const m = flash.material as THREE.MeshBasicMaterial;
       m.color.copy(_flashColor.set(colour));
       m.opacity = opacity;

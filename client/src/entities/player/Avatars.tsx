@@ -10,8 +10,13 @@ import { lastFired } from '../../systems/fireEvents';
 import { useGame, type RosterEntry } from '../../stores/game';
 import { CharacterModel, useRig } from './models';
 import { HeldModel } from './held';
+import { Ink } from '../../scene/ink';
+import { starGeometry } from '../../scene/fx';
 import { applyGlow, collectGlow, createPoseInput, createPoseState, poseAvatar, type GlowSet, type PoseParts } from './pose';
 import { publishTip, remotePitch } from './heldTips';
+
+/** The tip flash: a spiky cartoon star (scene/fx.tsx), not a ball. */
+const flashStar = starGeometry();
 
 export { BlasterModel, ChickenGunModel, RayGunModel } from './held';
 
@@ -41,6 +46,7 @@ export function AvatarBody({
 }) {
   return (
     <group ref={parts.root} visible={false} name={name}>
+      <Ink>
       <group ref={parts.body}>
         <CharacterModel character={entry.character} hat={entry.hat} face={entry.face} outfit={entry.outfit} accent={entry.color} rig={parts.rig} />
       </group>
@@ -51,8 +57,8 @@ export function AvatarBody({
           <HeldModel weapon={entry.weapon} squash={parts.squash} />
         </group>
       </group>
-      <mesh ref={parts.flash} visible={false} frustumCulled={false}>
-        <sphereGeometry args={[1, 12, 8]} />
+      </Ink>
+      <mesh ref={parts.flash} visible={false} frustumCulled={false} geometry={flashStar}>
         <meshBasicMaterial color="#ffffff" transparent depthWrite={false} toneMapped={false} />
       </mesh>
     </group>

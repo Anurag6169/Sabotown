@@ -1,8 +1,10 @@
 import { useEffect, useMemo } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { makeToon } from '../toon';
 import { fbm, noise2, rng, smoothstep } from './noise';
+import { canopyMaterial, foliageNormals, hillMaterial, natureTime } from './natureShaders';
 import {
   boulderSpots,
   buildCliffs,
@@ -82,7 +84,16 @@ function canopyGeometry(high: boolean): THREE.BufferGeometry {
   ];
   const geo = mergeGeometries(parts);
   parts.forEach((g) => g.dispose());
+  foliageNormals(geo, new THREE.Vector3(0, 1.6, 0));
   return paintByHeight(geo, 0.2, 3.3, 0.6, 1.15);
+}
+
+/** The same shape with every face flat (no shared vertices). */
+function faceted(geo: THREE.BufferGeometry): THREE.BufferGeometry {
+  const flat = geo.toNonIndexed();
+  geo.dispose();
+  flat.computeVertexNormals();
+  return flat;
 }
 
 function trunkGeometry(): THREE.BufferGeometry {
@@ -102,20 +113,22 @@ export function Landscape({ high }: { high: boolean }) {
   const objects = useMemo(() => {
     const rand = rng(777);
     const rockMat = makeToon({ vertexColors: true });
-    const terrain = new THREE.Mesh(buildTerrain(high), makeToon({ vertexColors: true }));
+    // Lake: glossy, so it mirrors the sky's horizon (toon.tsx gloss).
+    const waterMat = makeToon({ color: '#5aa6cc' }, 1);
+    const terrain = new THREE.Mesh(buildTerrain(high), hillMaterial());
     const cliffs = new THREE.Mesh(buildCliffs(high), rockMat);
     const mountains = new THREE.Mesh(
       buildMountains(high),
       new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }),
     );
-    const water = new THREE.Mesh(buildWater(), makeToon({ color: '#6fb6d6' }));
+    const water = new THREE.Mesh(buildWater(), waterMat);
 
     // Trees: a trunk and a canopy per spot.
     const spots = treeSpots(high ? 420 : 160, 99, 30, 175);
     const trunks = new THREE.InstancedMesh(trunkGeometry(), makeToon({ color: '#ffffff' }), spots.length);
     const canopies = new THREE.InstancedMesh(
       canopyGeometry(high),
-      makeToon({ color: '#ffffff', vertexColors: true }),
+      canopyMaterial(),
       spots.length,
     );
     spots.forEach((s, i) => {
@@ -141,7 +154,8 @@ export function Landscape({ high }: { high: boolean }) {
     // Boulders, half-buried.
     const rocks = boulderSpots(high ? 140 : 60, 4242);
     const boulders = new THREE.InstancedMesh(
-      paintByHeight(lumpy(1, 1, 7, 0.3), -0.8, 1, 0.7, 1.05, MOSS_TINT),
+      // Chunky facets (each face its own normal): rocks read as rock, not as soft blobs.
+      paintByHeight(faceted(lumpy(1, 1, 7, 0.3)), -0.8, 1, 0.7, 1.05, MOSS_TINT),
       makeToon({ color: '#ffffff', vertexColors: true }),
       rocks.length,
     );
@@ -173,6 +187,10 @@ export function Landscape({ high }: { high: boolean }) {
     },
     [objects],
   );
+
+  useFrame((state) => {
+    natureTime.value = state.clock.elapsedTime;
+  });
 
   return (
     <>

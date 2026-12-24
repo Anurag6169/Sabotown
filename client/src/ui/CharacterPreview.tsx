@@ -4,7 +4,9 @@ import type * as THREE from 'three';
 import type { CharacterId, FaceId, HatId, OutfitId } from '@sabotown/shared';
 import { CharacterModel, useRig } from '../entities/player/models';
 import { animateExtras, POP_S } from '../entities/player/extras';
+import { Ink } from '../scene/ink';
 import { Toon } from '../scene/toon';
+import { gradedRenderer } from '../scene/grade';
 
 // A small stage for the chosen character in the lobby, in its own canvas: it rocks from side
 // to side, bobs, waves now and then and shows off its quirks (wagging tail, popping ears), lit like a
@@ -60,7 +62,9 @@ function Turntable(props: LookProps) {
   });
   return (
     <group ref={root}>
-      <CharacterModel {...props} rig={rig} />
+      <Ink scale={1.3}>
+        <CharacterModel {...props} rig={rig} />
+      </Ink>
     </group>
   );
 }
@@ -68,12 +72,17 @@ function Turntable(props: LookProps) {
 export function CharacterPreview(props: LookProps) {
   return (
     <div className="preview">
-      <Canvas shadows dpr={[1, 1.5]} camera={{ fov: 32, position: [0, 0.35, -4.8] }} onCreated={({ camera }) => camera.lookAt(0, 0.05, 0)}>
-        <hemisphereLight args={['#dfefff', '#8a7a5a', 1.1]} />
-        {/* Warm key light, a cool rim from behind and a soft fill from the other side. */}
+      <Canvas shadows dpr={[1, 1.5]} camera={{ fov: 32, position: [0, 0.35, -4.8] }} onCreated={(state) => {
+          gradedRenderer(state);
+          state.camera.lookAt(0, 0.05, 0);
+        }}>
+        {/* Cel lighting, as in the game: one warm key light draws the light/shadow line; the cool
+            sky fill sets the shadow tone. More directional lights would each draw their own line. */}
+        <hemisphereLight args={['#d6e6ff', '#8a8a6a', 2.0]} />
+        <ambientLight color="#a7b6ff" intensity={0.55} />
         <directionalLight
           position={[2.2, 4, -3]}
-          intensity={2.4}
+          intensity={2.0}
           color="#fff1d6"
           castShadow
           shadow-mapSize={[1024, 1024]}
@@ -83,8 +92,6 @@ export function CharacterPreview(props: LookProps) {
           shadow-camera-bottom={-1.5}
           shadow-bias={-0.0005}
         />
-        <directionalLight position={[-2, 2.5, 3]} intensity={1.6} color="#b8d8ff" />
-        <directionalLight position={[-3, 1, -2]} intensity={0.5} color="#ffd9e8" />
         <Turntable {...props} />
         {/* A painted pedestal: a grassy top on a wooden drum. */}
         <mesh position={[0, -0.94, 0]} receiveShadow>

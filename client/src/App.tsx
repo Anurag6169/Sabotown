@@ -7,6 +7,7 @@ import { Lighting } from './scene/Lighting';
 import { Sky } from './scene/Sky';
 import { Nature } from './scene/Nature';
 import { Post } from './scene/Post';
+import { gradedRenderer } from './scene/grade';
 import { CameraRig } from './scene/CameraRig';
 import { Placement } from './scene/Placement';
 import { Avatars } from './entities/player/Avatars';
@@ -51,7 +52,7 @@ export function App() {
 
   return (
     <>
-      <Canvas shadows="percentage" dpr={[1, 1.5]} camera={{ fov: 70, near: 0.1, far: 300, position: [0, 25, 19] }}>
+      <Canvas shadows="percentage" dpr={[1, 1.5]} camera={{ fov: 70, near: 0.1, far: 300, position: [0, 25, 19] }} onCreated={gradedRenderer}>
         <NetDriver />
         <InputBinder />
         <CameraRig />

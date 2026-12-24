@@ -14,47 +14,47 @@ export function BlasterModel() {
       {/* Slide and frame. */}
       <mesh position={[0, 0.1, -0.16]} castShadow>
         <boxGeometry args={[0.1, 0.12, 0.44]} />
-        <Toon color="#3b4252" />
+        <Toon color="#3b4252" gloss={0.8} />
       </mesh>
       <mesh position={[0, 0.17, -0.18]}>
         <boxGeometry args={[0.07, 0.03, 0.36]} />
-        <Toon color="#566074" />
+        <Toon color="#566074" gloss={0.8} />
       </mesh>
       {/* Sights. */}
       <mesh position={[0, 0.2, -0.34]}>
         <boxGeometry args={[0.02, 0.035, 0.03]} />
-        <Toon color="#ffb347" />
+        <Toon color="#ffb347" gloss={0.3} />
       </mesh>
       <mesh position={[0, 0.2, 0.02]}>
         <boxGeometry args={[0.05, 0.03, 0.025]} />
-        <Toon color="#2a2f3a" />
+        <Toon color="#2a2f3a" gloss={0.8} />
       </mesh>
       {/* Barrel and the orange tip. */}
       <mesh position={[0, 0.1, -0.44]} rotation={[Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[0.035, 0.035, 0.16, 12]} />
-        <Toon color="#2a2f3a" />
+        <Toon color="#2a2f3a" gloss={0.8} />
       </mesh>
       <mesh position={[0, 0.1, -0.53]} rotation={[Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[0.042, 0.042, 0.04, 12]} />
-        <Toon color="#ff8c1a" />
+        <Toon color="#ff8c1a" gloss={0.3} />
       </mesh>
       {/* Grip (the hand wraps this), trigger guard and trigger. */}
       <mesh rotation={[0.22, 0, 0]} castShadow>
         <boxGeometry args={[0.075, 0.19, 0.09]} />
-        <Toon color="#7a4a2b" />
+        <Toon color="#7a4a2b" gloss={0.3} />
       </mesh>
       <mesh position={[0, 0.02, -0.1]} rotation={[0, Math.PI / 2, 0]}>
         <torusGeometry args={[0.045, 0.01, 6, 12, Math.PI]} />
-        <Toon color="#2a2f3a" />
+        <Toon color="#2a2f3a" gloss={0.8} />
       </mesh>
       <mesh position={[0, 0.03, -0.09]} rotation={[0.3, 0, 0]}>
         <boxGeometry args={[0.012, 0.04, 0.012]} />
-        <Toon color="#c9ced8" />
+        <Toon color="#c9ced8" gloss={0.8} />
       </mesh>
       {/* Hammer at the back. */}
       <mesh position={[0, 0.17, 0.07]} rotation={[-0.5, 0, 0]}>
         <boxGeometry args={[0.025, 0.05, 0.02]} />
-        <Toon color="#2a2f3a" />
+        <Toon color="#2a2f3a" gloss={0.8} />
       </mesh>
     </group>
   );
@@ -70,28 +70,28 @@ export function ChickenGunModel({ squash }: { squash?: React.Ref<THREE.Group> })
       <group ref={squash} position={[0, 0.14, -0.06]}>
         <mesh scale={[0.75, 0.8, 1.25]} castShadow>
           <sphereGeometry args={[0.14, 14, 10]} />
-          <Toon color="#ffe066" />
+          <Toon color="#ffe066" gloss={0.3} />
         </mesh>
         <mesh position={[0, 0.1, -0.2]} castShadow>
           <sphereGeometry args={[0.085, 12, 10]} />
-          <Toon color="#ffe066" />
+          <Toon color="#ffe066" gloss={0.3} />
         </mesh>
         {/* Floppy comb, wide-open beak, startled eyes, a wing flap on each side. */}
         <mesh position={[0, 0.19, -0.2]} scale={[0.5, 1, 1.4]}>
           <sphereGeometry args={[0.05, 8, 6]} />
-          <Toon color="#e8433a" />
+          <Toon color="#e8433a" gloss={0.3} />
         </mesh>
         <mesh position={[0, 0.12, -0.31]} rotation={[-Math.PI / 2, 0, 0]}>
           <coneGeometry args={[0.04, 0.08, 8]} />
-          <Toon color="#ff8c1a" />
+          <Toon color="#ff8c1a" gloss={0.3} />
         </mesh>
         <mesh position={[0, 0.08, -0.3]} rotation={[-Math.PI / 2 - 0.4, 0, 0]}>
           <coneGeometry args={[0.035, 0.07, 8]} />
-          <Toon color="#e07010" />
+          <Toon color="#e07010" gloss={0.3} />
         </mesh>
         <mesh position={[0, 0.03, -0.25]} scale={[0.6, 1.3, 0.6]}>
           <sphereGeometry args={[0.025, 8, 6]} />
-          <Toon color="#e8433a" />
+          <Toon color="#e8433a" gloss={0.3} />
         </mesh>
         {[-1, 1].map((s) => (
           <group key={s}>
@@ -105,7 +105,7 @@ export function ChickenGunModel({ squash }: { squash?: React.Ref<THREE.Group> })
             </mesh>
             <mesh position={[s * 0.1, 0.0, 0.0]} rotation={[0.3, 0, s * 0.4]} scale={[0.35, 0.7, 1.1]}>
               <sphereGeometry args={[0.09, 10, 8]} />
-              <Toon color="#f5d24a" />
+              <Toon color="#f5d24a" gloss={0.3} />
             </mesh>
           </group>
         ))}
@@ -113,14 +113,14 @@ export function ChickenGunModel({ squash }: { squash?: React.Ref<THREE.Group> })
         {[-1, 1].map((s) => (
           <mesh key={s} position={[s * 0.04, -0.06, 0.2]} rotation={[0.8, 0, 0]}>
             <cylinderGeometry args={[0.01, 0.01, 0.12, 5]} />
-            <Toon color="#ff8c1a" />
+            <Toon color="#ff8c1a" gloss={0.3} />
           </mesh>
         ))}
       </group>
       {/* Grip. */}
       <mesh rotation={[0.3, 0, 0]} castShadow>
         <boxGeometry args={[0.07, 0.18, 0.08]} />
-        <Toon color="#6b4a2b" />
+        <Toon color="#6b4a2b" gloss={0.3} />
       </mesh>
     </group>
   );
@@ -135,16 +135,16 @@ export function RayGunModel() {
     <group position={[0, 0.13, -0.08]}>
       <mesh position={[0, 0.02, 0.03]} scale={[0.75, 0.75, 1.3]} castShadow>
         <sphereGeometry args={[0.12, 16, 12]} />
-        <Toon color="#d8dee6" />
+        <Toon color="#d8dee6" gloss={0.8} />
       </mesh>
       <mesh position={[0, 0.02, -0.19]} rotation={[-Math.PI / 2, 0, 0]} castShadow>
         <coneGeometry args={[0.065, 0.26, 14]} />
-        <Toon color="#d8dee6" />
+        <Toon color="#d8dee6" gloss={0.8} />
       </mesh>
       {[0.075, 0.062, 0.05].map((r, i) => (
         <mesh key={r} position={[0, 0.02, -0.1 - i * 0.07]}>
           <torusGeometry args={[r, 0.014, 8, 20]} />
-          <Toon color="#e8433a" />
+          <Toon color="#e8433a" gloss={0.3} />
         </mesh>
       ))}
       <mesh position={[0, 0.02, -0.33]}>
@@ -153,21 +153,21 @@ export function RayGunModel() {
       </mesh>
       <mesh position={[0, 0.11, 0]}>
         <sphereGeometry args={[0.045, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        <Toon color="#9be7ff" />
+        <Toon color="#9be7ff" gloss={0.6} />
       </mesh>
       <mesh position={[0, 0.12, 0.13]} rotation={[0.5, 0, 0]} castShadow>
         <boxGeometry args={[0.015, 0.1, 0.12]} />
-        <Toon color="#e8433a" />
+        <Toon color="#e8433a" gloss={0.3} />
       </mesh>
       {[-1, 1].map((side) => (
         <mesh key={side} position={[side * 0.1, -0.01, 0.14]} rotation={[0, 0, side * 0.5]}>
           <boxGeometry args={[0.1, 0.015, 0.11]} />
-          <Toon color="#e8433a" />
+          <Toon color="#e8433a" gloss={0.3} />
         </mesh>
       ))}
       <mesh position={[0, -0.13, 0.08]} rotation={[0.3, 0, 0]} castShadow>
         <boxGeometry args={[0.06, 0.17, 0.07]} />
-        <Toon color="#3b4252" />
+        <Toon color="#3b4252" gloss={0.8} />
       </mesh>
     </group>
   );
@@ -219,13 +219,13 @@ function LollipopModel() {
     <group>
       <mesh position={[0, 0.22, 0]} castShadow>
         <cylinderGeometry args={[0.02, 0.02, 0.58, 8]} />
-        <Toon color="#fbf7f0" />
+        <Toon color="#fbf7f0" gloss={0.3} />
       </mesh>
       {/* A ribbon bow under the candy. */}
       {[-1, 1].map((s) => (
         <mesh key={s} position={[s * 0.045, 0.46, 0]} rotation={[0, 0, s * 1.2]} scale={[1, 0.5, 0.35]}>
           <coneGeometry args={[0.05, 0.1, 8]} />
-          <Toon color="#ff6fae" />
+          <Toon color="#ff6fae" gloss={0.3} />
         </mesh>
       ))}
       <group position={[0, 0.5 + LOLLIPOP_R, 0]}>
@@ -273,7 +273,7 @@ function PhoneModel() {
     <group position={[0, 0.06, 0]}>
       <mesh castShadow>
         <boxGeometry args={[0.1, 0.19, 0.016]} />
-        <Toon color="#2a2d36" />
+        <Toon color="#2a2d36" gloss={0.6} />
       </mesh>
       <mesh position={[0, 0, 0.0085]}>
         <boxGeometry args={[0.09, 0.17, 0.002]} />
@@ -281,7 +281,7 @@ function PhoneModel() {
       </mesh>
       <mesh position={[-0.025, 0.065, -0.01]} rotation={[Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[0.014, 0.014, 0.006, 12]} />
-        <Toon color="#15161c" />
+        <Toon color="#15161c" gloss={0.6} />
       </mesh>
       <mesh position={[0.0, 0.065, -0.01]}>
         <sphereGeometry args={[0.008, 8, 6]} />

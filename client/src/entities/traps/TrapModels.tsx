@@ -10,9 +10,9 @@ export type Ghost = 'valid' | 'invalid' | undefined;
 
 const GHOST_COLORS = { valid: '#4ade80', invalid: '#f87171' } as const;
 
-function Mat({ color, ghost, emissive }: { color: string; ghost: Ghost; emissive?: string }) {
+function Mat({ color, ghost, emissive, gloss = 0.4 }: { color: string; ghost: Ghost; emissive?: string; gloss?: number }) {
   if (ghost) return <Toon color={GHOST_COLORS[ghost]} transparent opacity={0.55} depthWrite={false} />;
-  return <Toon color={color} emissive={emissive} />;
+  return <Toon color={color} emissive={emissive} gloss={gloss} />;
 }
 
 /** A flat ring on the floor showing a radius (trigger, blast, reach). */
@@ -46,7 +46,7 @@ export function BladePost({ ghost }: { ghost?: Ghost }) {
   return (
     <mesh position-y={(SPINNING_BLADE.height + 0.2) / 2} castShadow={!ghost}>
       <cylinderGeometry args={[SPINNING_BLADE.postRadius, SPINNING_BLADE.postRadius * 1.3, SPINNING_BLADE.height + 0.2, 16]} />
-      <Mat color="#5b6270" ghost={ghost} />
+      <Mat color="#5b6270" ghost={ghost} gloss={0.8} />
     </mesh>
   );
 }
@@ -57,11 +57,11 @@ export const BladeBar = forwardRef<THREE.Group, { ghost?: Ghost }>(function Blad
     <group ref={ref} position-y={SPINNING_BLADE.height}>
       <mesh castShadow={!ghost}>
         <boxGeometry args={[SPINNING_BLADE.radius * 2, 0.08, SPINNING_BLADE.halfThickness * 3.5]} />
-        <Mat color="#ff5a36" ghost={ghost} />
+        <Mat color="#ff5a36" ghost={ghost} gloss={0.7} />
       </mesh>
       <mesh>
         <cylinderGeometry args={[0.32, 0.32, 0.14, 16]} />
-        <Mat color="#2b2f3a" ghost={ghost} />
+        <Mat color="#2b2f3a" ghost={ghost} gloss={0.8} />
       </mesh>
     </group>
   );

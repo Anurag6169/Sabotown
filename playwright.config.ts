@@ -4,7 +4,8 @@ import { defineConfig } from '@playwright/test';
 // Uses an installed browser: PW_CHANNEL=chrome or msedge (default msedge, present on Windows).
 export default defineConfig({
   testDir: 'e2e',
-  timeout: 60_000,
+  // Software rendering on the CPU is slow (a few frames a second): generous per-test time.
+  timeout: 90_000,
   // Each test drives two software-rendered browsers (two friends); more at once starves frames.
   workers: 2,
   use: {

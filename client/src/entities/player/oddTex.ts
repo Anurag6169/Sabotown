@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { tagGloss } from '../../scene/toon';
 
 // Painted surface detail for the oddballs (oddballs.tsx), drawn once on canvases: feathers,
 // scaly bird skin, denim, ribbed knit, lab-coat cotton, brushed steel, chainmail, a knitted scarf,
@@ -29,6 +30,7 @@ function paint(key: string, w: number, h: number, draw: (g: CanvasRenderingConte
   t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  tagGloss(key, t);
   t.anisotropy = 4;
   cache.set(key, t);
   return t;
